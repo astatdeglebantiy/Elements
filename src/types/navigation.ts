@@ -1,0 +1,39 @@
+import { EraId, IdeologyId, PolityType, ReligionId, TraditionId } from './city';
+import { HistoryEventCategory, WorldCityPin } from './world';
+
+export type AppTab = 'world' | 'city' | 'history' | 'scriptures' | 'catalog' | 'archive';
+
+export type CatalogCategory =
+  | 'symbols'
+  | 'causality'
+  | 'continents'
+  | 'great_places'
+  | 'races'
+  | 'eras'
+  | 'ideologies'
+  | 'religions'
+  | 'traditions'
+  | 'elementals'
+  | 'polities';
+
+export type NavTarget =
+  | { tab: 'catalog'; category: CatalogCategory; itemId?: string }
+  | { tab: 'scriptures'; religionId: ReligionId; elementalId?: string; raceId?: string }
+  | {
+      tab: 'city';
+      cityPin?: WorldCityPin;
+      applyIdeology?: IdeologyId;
+      applyReligion?: ReligionId;
+      applyRaceId?: string;
+      applyEraId?: EraId;
+      applyElementalId?: string;
+      applyTradition?: TraditionId;
+      applyPolityType?: PolityType;
+    }
+  | {
+      tab: 'world';
+      focusCityId?: string;
+      focusGreatPlaceId?: string;
+      focusContinentId?: string;
+    }
+  | { tab: 'history'; category?: HistoryEventCategory };
