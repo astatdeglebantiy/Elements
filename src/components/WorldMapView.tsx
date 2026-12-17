@@ -673,6 +673,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                 <div><dt className="text-xs text-[#6B5A42]">{translate("Стабильность")}</dt><dd>{Math.round((selectedRegion.stability??0)*100)}%</dd></div>
                 <div><dt className="text-xs text-[#6B5A42]">{translate("Идеология")}</dt><dd>{translate(IDEOLOGIES.find(x=>x.id===selectedRegion.ideology)?.name)}</dd></div>
                 <div><dt className="text-xs text-[#6B5A42]">{translate("Религия")}</dt><dd>{translate(RELIGIONS.find(x=>x.id===selectedRegion.religion)?.name)}</dd></div>
+                {selectedRegion.budget&&<><div><dt className="text-xs text-[#6B5A42]">{translate("Государственная казна")}</dt><dd>{selectedRegion.budget.closing.toLocaleString()} {translate("м.")}</dd></div><div><dt className="text-xs text-[#6B5A42]">{translate("Интеграция поселений")}</dt><dd>{Math.round((selectedRegion.integration??0)*100)}%</dd></div><div><dt className="text-xs text-[#6B5A42]">{translate("Военная готовность")}</dt><dd>{Math.round(selectedRegion.budget.readiness*100)}%</dd></div><div><dt className="text-xs text-[#6B5A42]">{translate("Инфраструктура")}</dt><dd>{Math.round(selectedRegion.budget.infrastructure*100)}%</dd></div></>}
               </dl>
               <button className="w-full py-2.5 rounded-lg text-sm bg-[#854D0E] text-white" onClick={()=>onNavigate?.({tab:'states',regionId:selectedRegion.id})}>{translate("Подробнее о государстве")}</button>
             </section>}

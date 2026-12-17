@@ -216,7 +216,7 @@ test('multigood stocks, inputs and payments balance and trade follows terrain',(
       const importTotal=Object.fromEntries(RESOURCE_IDS.map(r=>[r,0])),exportTotal={...importTotal};
       for(const s of frame.settlements){
         const e=s.economy,a=e.resources!;
-        assert.equal(e.wealth,e.treasuryOpening!+e.tradeRevenue!-e.tradeExpense!);
+        assert.equal(e.wealth,e.treasuryOpening!+e.tradeRevenue!-e.tradeExpense!-(e.taxPaid??0)+(e.publicPayments??0)+(e.treasuryRelief??0));
         assert.ok(e.wealth>=0);
         revenue+=e.tradeRevenue!;expense+=e.tradeExpense!;
         for(const r of RESOURCE_IDS){
@@ -385,4 +385,80 @@ test('regional labels span real connected feature areas',()=>{
  const markup=renderToStaticMarkup(React.createElement(WorldMapView,{world:w,themeId:'parchment',onThemeChange:()=>{},onOpenCity:()=>{},onNavigate:()=>{}}));
  assert.match(markup,/textLength=/);
  assert.match(markup,/lengthAdjust="spacing"/);
+});
+
+import {allocateBudget,initialBudget,apportion} from '../src/engine/publicFinance';
+import {LABOR_SECTORS} from '../src/engine/workforce';
+import {nextTreaties} from '../src/engine/treaties';
+import {StatesView} from '../src/components/StatesView';
+import {EconomyPanel} from '../src/components/EconomyPanel';
+test('government taxes and expenditure conserve money globally including collapsed states',()=>{
+  let totalTaxes=0,liquidations=0,integrated=0;
+  for(const landform of ['terra','pangaea','archipelago','remote'] as const){
+    const sim=simulateWorld(generateWorld(3084,{size:2,landform}));
+    let previousReserves=0,previous=new Map<string,number>(),previousRegions=new Map<number,number>();
+    for(const f of sim.frames){
+      let opening=previousReserves,closing=0;
+      for(const s of f.settlements){
+        const e=s.economy;
+        assert.equal(e.treasuryOpening,previous.get(s.pin.id)??e.treasuryOpening);
+        opening+=e.treasuryOpening!;closing+=e.wealth;
+        assert.equal(s.pin.economy,e);
+        assert.equal(e.workforce,LABOR_SECTORS.reduce((n,id)=>n+e.labor![id],0));
+        assert.ok(e.workforce!<=s.population&&Object.values(e.labor!).every(n=>Number.isSafeInteger(n)&&n>=0));
+        liquidations+=e.treasuryRelief??0;
+        if(s.pin.regionId===null){assert.equal(s.pin.integration,undefined);assert.equal(e.taxPaid??0,0);}
+        else {const i=s.pin.integration!;assert.equal(i.regionId,s.pin.regionId);assert.ok(i.level>=0&&i.level<=1&&i.since<=f.year);if(!s.pin.isCapital&&i.level>.6)integrated++;}
+      }
+      let reserves=0;
+      for(const r of f.regions){
+        const b=r.budget!,group=f.settlements.filter(s=>s.pin.regionId===r.id);
+        assert.equal(b.opening,previousRegions.get(r.id)??0);
+        assert.equal(b.taxes,group.reduce((n,s)=>n+(s.economy.taxPaid??0),0));
+        const out=b.administration+b.infrastructureSpending+b.militarySpending;
+        assert.equal(out,group.reduce((n,s)=>n+(s.economy.publicPayments??0),0));
+        assert.equal(b.closing,b.opening+b.taxes-out);
+        assert.ok([b.closing,b.taxes,b.opening,b.administration,b.infrastructureSpending,b.militarySpending].every(n=>Number.isSafeInteger(n)&&n>=0));
+        assert.ok([b.infrastructure,b.readiness,b.serviceCoverage,r.integration!].every(n=>n>=0&&n<=1));
+        totalTaxes+=b.taxes;reserves+=b.closing;
+      }
+      assert.equal(closing+reserves,opening,`${landform} year ${f.year}`);
+      previousReserves=reserves;previous=new Map(f.settlements.map(s=>[s.pin.id,s.economy.wealth]));previousRegions=new Map(f.regions.map(r=>[r.id,r.budget!.closing]));
+    }
+  }
+  assert.ok(totalTaxes>0&&liquidations>0&&integrated>0);
+});
+test('fiscal priorities affect spending, labor allocation and treaty lifecycle',()=>{
+ const base=generateWorld(3084);
+ const pin=base.cities[0],group=[{pin,population:1000,technology:2,economy:{food:1000,ore:10,knowledge:0,wealth:10000,shortage:0}}];
+ const peace=allocateBudget(initialBudget(),group,pin,false,.8).budget;
+ const war=allocateBudget(initialBudget(),group,pin,true,.8).budget;
+ assert.ok(war.taxes>peace.taxes&&war.militarySpending>peace.militarySpending);
+ assert.equal(apportion(37,[2,4,7]).reduce((a,b)=>a+b,0),37);
+ assert.equal(group[0].economy.wealth,10000);
+ const relation={fromRegionId:1,toRegionId:2,score:60,status:'allied' as const,since:100,treaties:nextTreaties(undefined,'allied',60,100,true)};
+ assert.deepEqual(new Set(relation.treaties.map(t=>t.kind)),new Set(['commerce','nonaggression','defense']));
+ assert.deepEqual(nextTreaties(relation,'war',-70,120,false),[]);
+ const ended={...relation,status:'war' as const,treaties:[]};
+ assert.deepEqual(nextTreaties(ended,'neutral',-25,180,false),[{kind:'truce',since:180,until:300}]);
+ const truce={...relation,status:'neutral' as const,treaties:nextTreaties(ended,'neutral',-25,180,false)};
+ assert.deepEqual(nextTreaties(truce,'neutral',-40,300,false),[]);
+ const simulation=simulateWorld(base);
+ let treatyKinds=new Set<string>();
+ for(let i=0;i<simulation.frames.length;i++){
+  const step=simulation.frames[i],previous=simulation.frames[i-1];
+  for(const r of step.relations){
+   const before=previous?.relations.find(p=>p.fromRegionId===r.fromRegionId&&p.toRegionId===r.toRegionId||p.fromRegionId===r.toRegionId&&p.toRegionId===r.fromRegionId);
+   if(r.status==='war'){assert.equal(r.treaties?.length,0);assert.ok(!before?.treaties?.some(t=>t.kind==='truce'&&t.until>step.year));}
+   for(const t of r.treaties??[]){assert.ok(t.since<=step.year&&t.until>step.year);treatyKinds.add(t.kind);}
+  }
+ }
+ assert.equal(treatyKinds.size,4);
+ const w=worldAtYear(base,simulation,FINAL_YEAR);
+ const country=renderToStaticMarkup(React.createElement(StatesView,{world:w,onMap:()=>{},onCity:()=>{}}));
+ assert.match(country,/Государственный бюджет/);
+ assert.match(country,/Государственная казна/);
+ const c=w.cities.find(c=>c.regionId!==null)!;
+ const economy=renderToStaticMarkup(React.createElement(EconomyPanel,{economy:c.economy,routes:w.completedTrade!,cityId:c.id,cities:w.cities}));
+ assert.match(economy,/Рабочая сила/);assert.match(economy,/Налоги в бюджет/);
 });

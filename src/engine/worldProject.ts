@@ -70,7 +70,7 @@ export function applyWorldEdits(world: WorldMapData, edits: WorldProject['edits'
   const regionIds=new Set(regions.map(r=>r.id));
   cities=cities.map(c=>{
     const r=regions.find(r=>r.id===c.regionId);
-    return r?{...c,isCapital:r.capitalCityId===c.id}:c.regionId!==null?{...c,regionId:null,regionName:undefined,isCapital:false}:c;
+    return r?{...c,isCapital:r.capitalCityId===c.id}:c.regionId!==null?{...c,regionId:null,regionName:undefined,isCapital:false,integration:undefined}:c;
   });
   const ownership=territorialOwners(world,cities);
   return {...world,cities,

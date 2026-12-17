@@ -76,7 +76,7 @@ export function simulateWorld(world: WorldMapData): Simulation {
       record(original.foundedYear,pin,'empire',`Основание: ${pin.name}`,`Возникло поселение с населением ${initial} жителей.`);
     }
     const current = [...active.values()];
-    const routes=tradeNetwork.routes(current,(a,b)=>politics.canTrade(a,b));
+    const routes=tradeNetwork.routes(current,(a,b)=>politics.canTrade(a,b),(a,b)=>politics.tradeMultiplier(a,b));
     const economies=runEconomy(current,routes,ecology,year);
     for (const old of current) {
       const {pin}=old;

@@ -1,22 +1,24 @@
 import type {ResourceId,ResourceAccount,SettlementEconomy,WorldCell,WorldTradeRoute} from '../types/world';
 import type {SettlementState} from './simulation';
+import {allocateWorkforce} from './workforce';
 export const RESOURCE_IDS:ResourceId[]=['food','timber','stone','ore','metal','cloth','tools'];
 export const RESOURCE_NAMES:Record<ResourceId,string>={food:'Продовольствие',timber:'Древесина',stone:'Камень',ore:'Руда',metal:'Металл',cloth:'Ткани',tools:'Инструменты'};
 const BASE_PRICE:Record<ResourceId,number>={food:1,timber:2,stone:2,ore:4,metal:7,cloth:5,tools:10};
 const clamp=(n:number,a:number,b:number)=>Math.max(a,Math.min(n,b));
 const round=(n:number)=>Math.max(0,Math.round(n));
 const unitPrice=(r:ResourceId,stock:number,demand:number)=>Math.max(1,Math.round(BASE_PRICE[r]*clamp((demand+1)/(stock+.33*demand+1),.55,3)));
-type Market={accounts:Record<ResourceId,ResourceAccount>;wealth:number;opening:number;revenue:number;expense:number;specialization:string};
+type Market={accounts:Record<ResourceId,ResourceAccount>;wealth:number;opening:number;revenue:number;expense:number;specialization:string;workforce:number;labor:NonNullable<SettlementEconomy['labor']>};
 export function runEconomy(states:SettlementState[],routes:WorldTradeRoute[],ecology:Map<string,WorldCell|undefined>,year:number){
   const markets=new Map<string,Market>();
   for(const s of states){
     const pop=s.population,t=s.technology,cell=ecology.get(s.pin.id),e=cell?.elevation??.45,m=cell?.moisture??.5,biome=cell?.biome??'temperate_grassland';
     const forest=/forest|taiga/.test(biome),dry=/desert|steppe|savanna/.test(biome),cold=/ice_|alpine|cold_desert/.test(biome);
+    const {workforce,labor,multiplier}=allocateWorkforce(s,cell);
     const productivity=1+t*.10+Math.min(.15,(s.economy.resources?.tools.stock??0)/Math.max(1,pop)*.5);
     const fertility=clamp(.83+m*.83-e*.24-(dry?.18:0)-(cold?.20:0),.42,1.45);
     const season=1+Math.sin(year*.039+s.pin.seed%997)*.105;
     const mineral=clamp((e-.35)*2+.13,.07,.8);
-    const yields:Record<ResourceId,number>={food:pop*fertility*productivity*season,timber:pop*(forest?.36:.045+m*.09)*productivity,stone:pop*(.06+e*.19)*productivity,ore:pop*mineral*.32*productivity,metal:0,cloth:pop*(dry?.09:.16)*productivity,tools:0};
+    const yields:Record<ResourceId,number>={food:pop*fertility*productivity*season*multiplier('farming'),timber:pop*(forest?.36:.045+m*.09)*productivity*multiplier('forestry'),stone:pop*(.06+e*.19)*productivity*multiplier('mining'),ore:pop*mineral*.32*productivity*multiplier('mining'),metal:0,cloth:pop*(dry?.09:.16)*productivity*multiplier('crafts'),tools:0};
     const demand:Record<ResourceId,number>={food:pop,timber:pop*.14,stone:pop*.095,ore:pop*.025,metal:pop*.045,cloth:pop*.12,tools:pop*.045};
     const accounts=Object.fromEntries(RESOURCE_IDS.map(r=>{
       const opening=s.economy.resources?.[r].stock??(r==='food'?round(pop*.15):0);
@@ -30,11 +32,11 @@ export function runEconomy(states:SettlementState[],routes:WorldTradeRoute[],eco
       for(const [r,n] of inputs){accounts[r].stock-=qty*n;accounts[r].input+=qty*n;}
       accounts[out].produced+=qty;accounts[out].stock+=qty;
     };
-    make('metal',pop*(.035+t*.024),[['ore',2],['timber',1]]);
-    make('tools',pop*(.015+t*.018),[['metal',1],['timber',1]]);
+    make('metal',pop*(.035+t*.024)*multiplier('crafts'),[['ore',2],['timber',1]]);
+    make('tools',pop*(.015+t*.018)*multiplier('crafts'),[['metal',1],['timber',1]]);
     const specialization=RESOURCE_IDS.reduce((a,b)=>accounts[b].produced/Math.max(1,accounts[b].demand)>accounts[a].produced/Math.max(1,accounts[a].demand)?b:a,'food');
     const wealth=s.economy.treasuryOpening===undefined?round(pop*4):s.economy.wealth;
-    markets.set(s.pin.id,{accounts,wealth,opening:wealth,revenue:0,expense:0,specialization:RESOURCE_NAMES[specialization]});
+    markets.set(s.pin.id,{accounts,wealth,opening:wealth,revenue:0,expense:0,specialization:RESOURCE_NAMES[specialization],workforce,labor});
   }
   // Scarcity drives prices and directional trade. Food needs come first; the
   // route capacity is shared by all goods. Currency and goods are transferred.
@@ -73,7 +75,7 @@ export function runEconomy(states:SettlementState[],routes:WorldTradeRoute[],eco
     }
     const food=m.accounts.food;
     economies.set(s.pin.id,{food:food.produced,ore:m.accounts.ore.produced,knowledge:round(s.technology*s.population/20),wealth:m.wealth,shortage:food.demand?(food.demand-food.consumed)/food.demand:0,
-      resources:m.accounts,specialization:m.specialization,treasuryOpening:m.opening,tradeRevenue:m.revenue,tradeExpense:m.expense});
+      resources:m.accounts,specialization:m.specialization,labor:m.labor,workforce:m.workforce,treasuryOpening:m.opening,tradeRevenue:m.revenue,tradeExpense:m.expense});
   }
   return economies;
 }

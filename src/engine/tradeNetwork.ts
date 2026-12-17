@@ -45,7 +45,7 @@ export class TradeNetwork{
     const result:WorldTradeRoute={id,name:`${a.name} — ${b.name}`,fromCityId:a.id,toCityId:b.id,isMaritime:maritime,blockedByIsolation:false,goods:'Нет поставок',color:maritime?'#0284C7':'#B45309',path,distance:path.reduce((sum,p,k)=>sum+(k?distance(p,path[k-1]):0),0)};
     this.cache.set(id,result);return result;
   }
-  routes(states:SettlementState[],canTrade:(a:string,b:string)=>boolean){
+  routes(states:SettlementState[],canTrade:(a:string,b:string)=>boolean,multiplier:(a:string,b:string)=>number=()=>1){
     const routes=new Map<string,WorldTradeRoute>();
     for(const a of states){
       if(a.pin.polityType==='tribe')continue;
@@ -54,7 +54,9 @@ export class TradeNetwork{
       for(const b of neighbors){if(count>=2)break;const route=this.route(a.pin,b.pin);if(!route)continue;
         if(route.isMaritime&&Math.min(a.technology,b.technology)<.4)continue;
         count++;
-        routes.set(route.id,{...route,capacity:Math.max(10,Math.round(Math.min(a.population,b.population)*(.25+Math.min(a.technology,b.technology)*.08)*(route.isMaritime?1.6:1)/(1+(route.distance??0)/900))),shipments:[]});
+        const laborFactor=(s:SettlementState)=>s.economy.labor?Math.max(.8,Math.min(1.2,.85+.15*s.economy.labor.logistics/Math.max(1,(s.economy.workforce??0)*.08))):1;
+        const logistics=(laborFactor(a)+laborFactor(b))/2;
+        routes.set(route.id,{...route,capacity:Math.max(10,Math.round(Math.min(a.population,b.population)*(.25+Math.min(a.technology,b.technology)*.08)*(route.isMaritime?1.6:1)*multiplier(a.pin.id,b.pin.id)*logistics/(1+(route.distance??0)/900))),shipments:[]});
       }
     }
     return [...routes.values()];

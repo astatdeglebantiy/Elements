@@ -149,6 +149,8 @@ export interface WorldRegion {
   capitalCityId?: string;
   foundedYear?: number;
   stability?: number;
+  budget?: StateBudget;
+  integration?: number;
   name: string;
   polityType: 'state' | 'city_state';
   eraId: EraId;
@@ -212,6 +214,7 @@ export interface WorldCityPin {
   causalHighlights: CausalFactor[];
   population?: number;
   economy?: SettlementEconomy;
+  integration?: SettlementIntegration;
 }
 
 export interface WorldManifestedCatalog {
@@ -230,7 +233,18 @@ export interface ResourceAccount {
   imported:number; exported:number; lost:number; stock:number; price:number;
 }
 export interface TradeShipment {resource:ResourceId;fromCityId:string;toCityId:string;quantity:number;unitPrice:number}
+export type LaborSector='farming'|'forestry'|'mining'|'crafts'|'logistics'|'services';
+export interface SettlementIntegration {regionId:number;since:number;level:number}
+export interface StateBudget {
+  opening:number; taxes:number; administration:number; infrastructureSpending:number; militarySpending:number; closing:number;
+  taxRate:number; infrastructure:number; readiness:number; serviceCoverage:number;
+}
 export interface SettlementEconomy {
+  labor?:Record<LaborSector,number>;
+  workforce?:number;
+  taxPaid?:number;
+  publicPayments?:number;
+  treasuryRelief?:number;
   resources?:Record<ResourceId,ResourceAccount>;
   specialization?:string;
   treasuryOpening?:number;
@@ -243,7 +257,10 @@ export interface SettlementEconomy {
   shortage: number;
 }
 
+export type TreatyKind='commerce'|'nonaggression'|'defense'|'truce';
+export interface PoliticalTreaty {kind:TreatyKind;since:number;until:number}
 export interface PoliticalRelation {
+  treaties?:PoliticalTreaty[];
   fromRegionId: number;
   toRegionId: number;
   score: number;

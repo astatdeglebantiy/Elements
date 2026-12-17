@@ -1,5 +1,7 @@
 import React from 'react';
 import type {SettlementEconomy,WorldTradeRoute,WorldCityPin} from '../types/world';
+import {tr as t} from '../i18n';
+import {LABOR_SECTORS,LABOR_NAMES} from '../engine/workforce';
 import {RESOURCE_IDS,RESOURCE_NAMES} from '../engine/economy';
 const fmt=(n:number)=>n.toLocaleString('ru-RU');
 export function EconomyPanel({economy,routes,cityId,cities}:{economy?:SettlementEconomy;routes:WorldTradeRoute[];cityId:string;cities:WorldCityPin[]}){
@@ -13,6 +15,14 @@ export function EconomyPanel({economy,routes,cityId,cities}:{economy?:Settlement
       <div><div className="text-xs text-[#6B5A42]">Продажи / покупки</div><strong>+{fmt(economy.tradeRevenue??0)} / −{fmt(economy.tradeExpense??0)}</strong></div>
       <div><div className="text-xs text-[#6B5A42]">Нехватка пищи</div><strong className={economy.shortage>0?'text-red-800':'text-emerald-800'}>{Math.round(economy.shortage*100)}%</strong></div>
     </div>
+    {economy.taxPaid!==undefined&&<div className="grid grid-cols-2 gap-2 text-sm border-y border-[#DFCEAA] py-2">
+      <div><div className="text-xs text-[#6B5A42]">{t("Налоги в бюджет")}</div><strong>−{fmt(economy.taxPaid)} {t("м.")}</strong></div>
+      <div><div className="text-xs text-[#6B5A42]">{t("Государственные выплаты")}</div><strong>+{fmt(economy.publicPayments??0)} {t("м.")}</strong></div>
+      {!!economy.treasuryRelief&&<div><div className="text-xs text-[#6B5A42]">{t("Возврат государственной казны")}</div><strong>+{fmt(economy.treasuryRelief)} {t("м.")}</strong></div>}
+    </div>}
+    {economy.labor&&<section className="space-y-2"><div className="flex justify-between text-sm"><h3 className="font-semibold">{t("Рабочая сила")}</h3><strong>{fmt(economy.workforce??0)}</strong></div>
+      {LABOR_SECTORS.map(id=><div key={id} className="text-xs"><div className="flex justify-between gap-2"><span>{t(LABOR_NAMES[id])}</span><strong>{fmt(economy.labor![id])}</strong></div><div className="h-1 mt-1 rounded bg-[#E4D5B7]"><div className="h-full rounded bg-[#854D0E]" style={{width:economy.labor![id]/Math.max(1,economy.workforce??1)*100+'%'}}/></div></div>)}
+    </section>}
     <div className="space-y-2"><div><h3 className="font-semibold">Ресурсы</h3><p className="text-[11px] text-[#6B5A42]">Условные единицы за последний исторический шаг (20 лет).</p></div>
       {RESOURCE_IDS.map(id=>{const a=economy.resources![id],missing=a.demand-a.consumed;return <details key={id} className="rounded-lg border border-[#DCCB9E] bg-[#F5ECD7] p-2">
         <summary className="cursor-pointer text-sm font-medium"><span>{RESOURCE_NAMES[id]}</span><span className="float-right font-mono-tabular">{fmt(a.stock)} ед. · {a.price} м.</span></summary>
