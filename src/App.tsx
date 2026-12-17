@@ -26,8 +26,11 @@ import {
 import { ELEMENTALS, getElemental } from './data/elementals';
 import { generateCity } from './engine/cityGenerator';
 import { generateCityName } from './engine/nameGenerator';
-import { generateWorld } from './engine/worldGenerator';
-import { generateWorldHistory } from './engine/historyGenerator';
+import { generateWorld, type WorldSettings } from './engine/worldGenerator';
+import { simulateWorld, worldAtYear, FINAL_YEAR } from './engine/simulation';
+import { newProject, readProject, applyWorldEdits, type WorldProject } from './engine/worldProject';
+import { WorldControls, SettlementList } from './components/WorldControls';
+import { WorldGlobe } from './components/WorldGlobe';
 import { CityMapCanvas } from './components/CityMapCanvas';
 import { ControlDeck } from './components/ControlDeck';
 import { WorldMapView } from './components/WorldMapView';
@@ -83,6 +86,7 @@ function pinToConfig(pin: WorldCityPin): CityConfig {
     id: pin.id,
     name: pin.name,
     seed: pin.seed,
+    populationOverride: pin.population,
     polityType: pin.polityType,
     eraId: pin.eraId,
     raceId: pin.raceId,
@@ -121,13 +125,23 @@ export default function App() {
   }>({});
   const [historyCat, setHistoryCat] = useState<HistoryEventCategory | 'all'>('all');
 
-  const [worldSeed, setWorldSeed] = useState<number>(3084);
-  const world = useMemo(() => generateWorld(worldSeed), [worldSeed]);
-  const worldChronicle = useMemo(() => generateWorldHistory(world), [world]);
+  const [project, setProject] = useState<WorldProject>(() => {
+    try { const raw=localStorage.getItem('elements_project_v1'); return raw?readProject(raw):newProject(); }
+    catch { return newProject(); }
+  });
+  const [sandbox,setSandbox]=useState(false);
+  const [globe,setGlobe]=useState(false);
+  const [year,setYear]=useState(FINAL_YEAR);
+  const [storageError,setStorageError]=useState(false);
+  useEffect(()=>{try{localStorage.setItem('elements_project_v1',JSON.stringify(project));setStorageError(false);}catch{setStorageError(true);}},[project]);
+  const baseWorld = useMemo(() => generateWorld(project.seed,project.settings), [project.seed,project.settings]);
+  const simulation = useMemo(()=>simulateWorld(baseWorld),[baseWorld]);
+  const historicalWorld = useMemo(()=>worldAtYear(baseWorld,simulation,year),[baseWorld,simulation,year]);
+  const world = useMemo(()=>year===FINAL_YEAR?applyWorldEdits(historicalWorld,project.edits):historicalWorld,[historicalWorld,project.edits,year]);
+  const worldChronicle=useMemo(()=>({...simulation.chronicle,currentYear:year,events:simulation.chronicle.events.filter(e=>e.year<=year)}),[simulation,year]);
 
   const [config, setConfig] = useState<CityConfig>(() => {
-    const initWorld = generateWorld(3084);
-    const firstCity = initWorld.cities[0];
+    const firstCity = world.cities[0];
     return firstCity
       ? pinToConfig(firstCity)
       : {
@@ -171,15 +185,24 @@ export default function App() {
     setLayers((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
-  const handleGenerateNewWorld = () => {
-    const nextSeed = Math.floor(1000 + Math.random() * 8999);
-    const nextWorld = generateWorld(nextSeed);
-    setWorldSeed(nextSeed);
-    setWorldFocus({});
-    const cap = nextWorld.cities[0];
-    if (cap) {
-      setConfig(pinToConfig(cap));
-    }
+  const replaceProject=(next:WorldProject)=>{
+    if(Object.keys(project.edits).length&&!window.confirm('Текущий мир содержит ручные изменения. Заменить его? Сначала можно экспортировать проект.'))return;
+    setProject(next);setYear(FINAL_YEAR);setWorldFocus({});setActiveTab('world');
+  };
+  const handleGenerateNewWorld = () => replaceProject(newProject(Math.floor(Math.random()*2147483647),project.settings));
+  const toggleSandbox=()=>{
+    if(sandbox){setSandbox(false);return;}
+    if(window.confirm('Песочница: ручные изменения текущего мира могут не соответствовать его сгенерированной истории. Продолжить?')){setSandbox(true);setYear(FINAL_YEAR);}
+  };
+  const commitSettlement=()=>{
+    if(!sandbox||year!==FINAL_YEAR)return;
+    const existing=world.cities.find(c=>c.id===config.id);
+    const edit:CityConfig={...config,name:config.name.trim()||'Безымянное поселение',id:existing?.id??`custom_${Date.now()}`};
+    if(!existing){edit.regionId=null;edit.regionName=undefined; if(edit.polityType==='state')edit.polityType='city_state';}
+    setProject(p=>({...p,edits:{...p.edits,[edit.id]:edit}}));setConfig(edit);
+  };
+  const deleteSettlement=(id:string)=>{
+    if(sandbox&&year===FINAL_YEAR&&window.confirm('Удалить поселение из современного мира?'))setProject(p=>({...p,edits:{...p.edits,[id]:null}}));
   };
 
   const handleRandomCity = () => {
@@ -320,7 +343,7 @@ export default function App() {
 
   const navItems: { key: AppTab; label: string; mobileLabel: string; icon: React.ReactNode }[] = [
     { key: 'world', label: 'Карта мира', mobileLabel: 'Мир', icon: <Globe className="w-4 h-4" /> },
-    { key: 'city', label: 'Поселение', mobileLabel: 'Город', icon: <MapIcon className="w-4 h-4" /> },
+    { key: 'settlements', label: 'Поселения', mobileLabel: 'Города', icon: <MapIcon className="w-4 h-4" /> },
     { key: 'history', label: 'История', mobileLabel: 'История', icon: <ScrollText className="w-4 h-4" /> },
     { key: 'scriptures', label: 'Писания', mobileLabel: 'Писания', icon: <BookOpen className="w-4 h-4" /> },
     { key: 'catalog', label: 'Каталог', mobileLabel: 'Каталог', icon: <Compass className="w-4 h-4" /> },
@@ -331,7 +354,7 @@ export default function App() {
     <div className="min-h-screen flex flex-col bg-[#F4ECD8] text-[#1B1610]">
       {/* Strict 3-Zone Top Bar */}
       <header className="bg-[#FAF4E6] border-b border-[#CBB68B] relative md:sticky md:top-0 z-40">
-        <div className="max-w-[1440px] mx-auto px-3 sm:px-6 h-14 flex items-center justify-between gap-4 sm:gap-8">
+        <div className="max-w-[1440px] mx-auto px-3 sm:px-6 min-h-14 py-2 flex flex-wrap items-center justify-between gap-2">
           <a
             href="#world"
             onClick={(e) => {
@@ -343,14 +366,14 @@ export default function App() {
             Атлас Элементов
           </a>
 
-          <nav className="hidden md:flex items-center gap-5 lg:gap-6 text-sm font-medium">
+          <nav className="hidden lg:flex flex-wrap items-center gap-3 text-sm font-medium">
             {navItems.map((item) => (
               <button
                 key={item.key}
                 type="button"
                 onClick={() => setActiveTab(item.key)}
                 className={`py-1.5 whitespace-nowrap shrink-0 transition-colors border-b-2 ${
-                  activeTab === item.key
+                  (activeTab === item.key || (item.key==='settlements'&&activeTab==='city'))
                     ? 'text-[#1B1610] border-[#854D0E] font-semibold'
                     : 'text-[#6B5A42] border-transparent hover:text-[#1B1610]'
                 }`}
@@ -360,7 +383,8 @@ export default function App() {
             ))}
           </nav>
 
-          <div className="shrink-0">
+          <div className="shrink-0 flex items-center gap-2">
+            <label className="text-xs flex items-center gap-1 cursor-pointer"><input type="checkbox" role="switch" checked={sandbox} onChange={toggleSandbox} className="accent-[#854D0E]"/>Песочница</label>
             <button
               type="button"
               onClick={
@@ -378,8 +402,19 @@ export default function App() {
         </div>
       </header>
 
-      <main className="flex-1 pb-16 md:pb-0">
-        {activeTab === 'world' && (
+      <main className="flex-1 min-w-0 pb-16 lg:pb-0">
+        {storageError&&<p role="alert" className="text-red-800 px-4">Автосохранение недоступно — экспортируйте проект.</p>}
+        {(activeTab==='world'||activeTab==='settlements'||activeTab==='history')&&
+          <WorldControls key={project.seed+JSON.stringify(project.settings)} project={project} world={world} year={year} onYear={setYear}
+            onGenerate={(seed,settings:WorldSettings)=>replaceProject(newProject(seed,settings))} onImport={replaceProject}/>}
+        {activeTab==='settlements'&&<SettlementList world={world} onOpen={handleOpenCityFromWorld} onRandom={handleRandomCity}
+           sandbox={sandbox&&year===FINAL_YEAR} onDelete={deleteSettlement}/>}
+        {activeTab==='world'&&<div className="max-w-[1440px] mx-auto px-3 sm:px-6 flex gap-2">
+          <button className="border border-[#CBB68B] rounded px-3 py-2" aria-pressed={!globe} onClick={()=>setGlobe(false)}>2D карта</button>
+          <button className="border border-[#CBB68B] rounded px-3 py-2" aria-pressed={globe} onClick={()=>setGlobe(true)}>3D глобус</button>
+        </div>}
+        {activeTab==='world'&&globe&&<div className="max-w-[1440px] mx-auto p-3 sm:px-6"><WorldGlobe world={world} onOpenCity={handleOpenCityFromWorld}/></div>}
+        {activeTab === 'world' && !globe && (
           <WorldMapView
             world={world}
             themeId={themeId}
@@ -396,6 +431,10 @@ export default function App() {
 
         {activeTab === 'city' && (
           <div className="max-w-[1440px] mx-auto px-3 sm:px-6 py-3 sm:py-4">
+            <div className="flex flex-wrap gap-2 mb-3 items-center">
+              <button className="px-3 py-2 border border-[#CBB68B] rounded-lg" onClick={()=>setActiveTab('settlements')}>← Все поселения</button>
+              {sandbox&&year===FINAL_YEAR?<button onClick={commitSettlement} className="px-3 py-2 bg-[#854D0E] text-white rounded-lg">Записать в мир</button>:<span className="text-xs text-[#6B5A42]">Изменения здесь — черновик; для записи в мир включите песочницу и современность.</span>}
+            </div>
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:h-[calc(100vh-5.5rem)]">
               <div className="lg:col-span-8 flex flex-col min-h-[400px] sm:min-h-[520px] lg:h-full gap-2">
                 <div className="flex-1 min-h-0">
@@ -509,10 +548,10 @@ export default function App() {
       {/* Mobile Fixed Bottom Navigation Bar (< md) */}
       <nav
         aria-label="Мобильная навигация"
-        className="md:hidden fixed bottom-0 inset-x-0 h-14 bg-[#FAF4E6]/98 border-t border-[#CBB68B] z-40 grid grid-cols-6"
+        className="lg:hidden fixed bottom-0 inset-x-0 h-14 bg-[#FAF4E6]/98 border-t border-[#CBB68B] z-40 grid grid-cols-6"
       >
         {navItems.map((item) => {
-          const active = activeTab === item.key;
+          const active = activeTab === item.key || (item.key==='settlements'&&activeTab==='city');
           return (
             <button
               key={item.key}

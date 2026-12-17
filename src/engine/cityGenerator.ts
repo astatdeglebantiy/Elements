@@ -1884,7 +1884,7 @@ export function generateCity(config: CityConfig): GeneratedCity {
       : config.ideology === 'communal' || config.ideology === 'tribal_council'
       ? 0.88
       : 1.0;
-  const population = Math.round((basePop * densityMod + (rng() - 0.5) * basePop * 0.12) / 50) * 50;
+  const population = config.populationOverride ?? Math.round((basePop * densityMod + (rng() - 0.5) * basePop * 0.12) / 50) * 50;
 
   const greenBlocks = blocks.filter((b) => b.zone === 'garden' || b.zone === 'commons' || b.zone === 'farmland').length;
   const greenSharePercent = Math.min(

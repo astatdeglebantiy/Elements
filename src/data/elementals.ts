@@ -254,3 +254,15 @@ export const ELEMENTALS: ElementalPower[] = RAW_ELEMENTALS.map(
 export function getElemental(id: string): ElementalPower {
   return ELEMENTALS.find((e) => e.id === id) || ELEMENTALS[0];
 }
+
+// Each elemental has a distinct regional biome, derived from its physical affinity.
+for (const elemental of ELEMENTALS) {
+  const base = BIOMES[elemental.biomeAffinity];
+  const id = `elemental_${elemental.id}` as const;
+  const terrain = elemental.biomeAffinity === 'shallow_sea' ? 'island_delta' : base.cityTerrain;
+  BIOMES[id] = {
+    id, name: `${base.name} · ${elemental.nameRu}`, color: elemental.color,
+    blueprintColor: base.blueprintColor, atlasColor: elemental.color, cityTerrain: terrain,
+    desc: `Зона влияния стихии «${elemental.nameRu}». ${base.desc} ${elemental.urbanTrait}`,
+  };
+}

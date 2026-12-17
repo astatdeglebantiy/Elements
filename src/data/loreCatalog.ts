@@ -43,7 +43,7 @@ export const WORLD_EMERGENCE_CANON_LORE = {
   intro:
     'Каталог хранит вечный и неизменный свод всех сущностей, рас, идеологий, религий, традиций и первосил Вселенной. Однако ни один отдельный мир не обязан изобрести или пробудить всё сразу.',
   rules: [
-    'При создании мира детерминированно отбирается подмножество проявленных сущностей: часть из 8 эпох, часть из 22 рас, часть из 20 идеологий и 18 религий, около четверти из 100 стихий и часть архетипов Великих Мест.',
+    'При создании мира детерминированно отбирается подмножество проявленных сущностей: часть из 8 эпох, часть из 22 рас, часть из 20 идеологий и 18 религий, около четверти из 100 стихий и подмножество архетипов Великих Мест.',
     'То, что возникло в истории текущего мира, получает живые ссылки на конкретные города, державы, святилища и писания.',
     'Непробуждённые понятия остаются в статичном Каталоге с пометкой «Не возникло в этом мире», но вы всегда можете испытать их вручную в песочнице поселения.',
   ],
@@ -241,6 +241,18 @@ export const GREAT_PLACE_ARCHETYPES: StaticGreatPlaceArchetype[] = [
     mechanicAura: 'Даёт руду и миф о нерушимой стали; при гибели остаётся легендой о потерянном сплаве.',
     typicalStatus: 'lost',
   },
+  {"kind": "frozen_archive", "name": "Ледяной архив", "categoryLabel": "Замёрзшая библиотека", "canonicalLore": "В толще прозрачного ледника хранятся таблички с датами исчезнувших царств.", "builderLore": "Ледовые летописцы.", "mechanicAura": "Сокровищница утраченных знаний.", "typicalStatus": "intact", "inSea": false},
+  {"kind": "giant_gate", "name": "Врата исполинов", "categoryLabel": "Каменный портал", "canonicalLore": "Два столпа высотой с гору поддерживают арку над древней дорогой.", "builderLore": "Кочевые великаны.", "mechanicAura": "Ориентир для караванов и паломников.", "typicalStatus": "ruined", "inSea": false},
+  {"kind": "glass_desert", "name": "Стеклянное море", "categoryLabel": "Равнина сплавленного песка", "canonicalLore": "Гладкие волны цветного стекла застыли после магической бури.", "builderLore": "Стихийная катастрофа.", "mechanicAura": "Редкие минералы и опасные переходы.", "typicalStatus": "intact", "inSea": false},
+  {"kind": "tidal_clock", "name": "Часы прилива", "categoryLabel": "Приливная обсерватория", "canonicalLore": "Каменные бассейны отмечают движение лун по уровню воды.", "builderLore": "Морские астрономы.", "mechanicAura": "Морская навигация и календарь приливов.", "typicalStatus": "ruined", "inSea": true},
+  {"kind": "root_labyrinth", "name": "Лабиринт корней", "categoryLabel": "Подземный лес", "canonicalLore": "Корни древнего леса образуют проходы в почве.", "builderLore": "Друиды исчезнувших рощ.", "mechanicAura": "Укрытия и целебные растения.", "typicalStatus": "intact", "inSea": false},
+  {"kind": "meteor_vault", "name": "Небесная сокровищница", "categoryLabel": "Метеоритный кратер", "canonicalLore": "Под осколками небесного камня видны камеры из странного металла.", "builderLore": "Кузнецы звёздной руды.", "mechanicAura": "Реликвии и редкие сплавы.", "typicalStatus": "lost", "inSea": false},
+  {"kind": "mirror_lake", "name": "Озеро отражений", "categoryLabel": "Водоём с аномалией", "canonicalLore": "В неподвижной воде отражаются незнакомые созвездия.", "builderLore": "Неизвестное природное происхождение.", "mechanicAura": "Место наблюдения и легенд.", "typicalStatus": "intact", "inSea": false},
+  {"kind": "wind_organ", "name": "Орган ветров", "categoryLabel": "Горный инструмент", "canonicalLore": "Каменные трубы поют при смене направления ветра.", "builderLore": "Зодчие открытых степей.", "mechanicAura": "Прогноз погоды и ритуальная музыка.", "typicalStatus": "intact", "inSea": false},
+  {"kind": "underground_sea", "name": "Подземное море", "categoryLabel": "Пещерный бассейн", "canonicalLore": "В огромной карстовой полости растут светящиеся кораллы.", "builderLore": "Пещерные народы.", "mechanicAura": "Запасы воды и редкие организмы.", "typicalStatus": "intact", "inSea": false},
+  {"kind": "moon_stairs", "name": "Лунная лестница", "categoryLabel": "Ступенчатая обсерватория", "canonicalLore": "Белые террасы ведут к площадке над облаками.", "builderLore": "Лунные жрецы.", "mechanicAura": "Астрономическое наблюдение.", "typicalStatus": "ruined", "inSea": false},
+  {"kind": "opal_beacon", "name": "Опаловый маяк", "categoryLabel": "Стихийная башня", "canonicalLore": "Призма на вершине направляет свет вдоль берега.", "builderLore": "Братство мореходов.", "mechanicAura": "Служит ориентиром морским путешественникам.", "typicalStatus": "intact", "inSea": true},
+  {"kind": "cloud_gardens", "name": "Сады облаков", "categoryLabel": "Небесные террасы", "canonicalLore": "Островки плодородной земли висят между скалами.", "builderLore": "Маги ветра.", "mechanicAura": "Выращивание редких небесных растений.", "typicalStatus": "lost", "inSea": false},
 ];
 
 export const CAUSALITY_LAWS: StaticCausalityLaw[] = [

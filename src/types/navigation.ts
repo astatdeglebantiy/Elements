@@ -1,7 +1,7 @@
 import { EraId, IdeologyId, PolityType, ReligionId, TraditionId } from './city';
 import { HistoryEventCategory, WorldCityPin } from './world';
 
-export type AppTab = 'world' | 'city' | 'history' | 'scriptures' | 'catalog' | 'archive';
+export type AppTab = 'world' | 'settlements' | 'city' | 'history' | 'scriptures' | 'catalog' | 'archive';
 
 export type CatalogCategory =
   | 'symbols'

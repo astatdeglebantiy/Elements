@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BlockZone,
   GeneratedCity,
@@ -245,16 +245,35 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
   );
   const polityMeta = POLITY_LABELS[city.config.polityType];
 
-  const handleWheel = (e: React.WheelEvent) => {
+  const viewportRef=useRef<HTMLDivElement>(null);
+  const zoomAt=(x:number,y:number,factor:number)=>{
+    const element=viewportRef.current;if(!element)return;
+    const rect=element.getBoundingClientRect();
+    const next=Math.max(0.75,Math.min(4.0,zoom*factor));
+    const ratio=next/zoom;
+    const px=x-rect.left-rect.width/2,py=y-rect.top-rect.height/2;
+    setPan({x:px-(px-pan.x)*ratio,y:py-(py-pan.y)*ratio});
+    setZoom(next);
+  };
+  useEffect(()=>{
     if (compact) return;
-    e.preventDefault();
-    const factor = e.deltaY < 0 ? 1.12 : 0.89;
-    setZoom((z) => Math.max(0.75, Math.min(4.0, Number((z * factor).toFixed(2)))));
+    const element=viewportRef.current;if(!element)return;
+    const wheel=(e:WheelEvent)=>{e.preventDefault();zoomAt(e.clientX,e.clientY,Math.exp(-e.deltaY*0.0015));};
+    element.addEventListener('wheel',wheel,{passive:false});
+    return()=>element.removeEventListener('wheel',wheel);
+  },[zoom,pan,compact]);
+  const keyboardMap=(e:React.KeyboardEvent<HTMLDivElement>)=>{
+    if (compact) return;
+    if(e.target!==e.currentTarget)return;
+    const move={ArrowLeft:[60,0],ArrowRight:[-60,0],ArrowUp:[0,60],ArrowDown:[0,-60]}[e.key];
+    if(move){e.preventDefault();setPan(p=>({x:p.x+move[0],y:p.y+move[1]}));}
+    if(e.key==='+'||e.key==='='||e.key==='-'){e.preventDefault();setZoom(z=>Math.max(0.75,Math.min(4.0,z*(e.key==='-'?0.8:1.25))));}
+    if(e.key==='Home'){e.preventDefault();setZoom(1);setPan({x:0,y:0});}
   };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (compact) return;
-    if ((e.target as HTMLElement).closest('[data-interactive="true"]')) return;
+    if (e.button!==0 || (e.target as Element).closest('[data-interactive="true"]')) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     activePointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
@@ -471,11 +490,16 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
           compact ? 'cursor-default' : isDragging ? 'cursor-grabbing' : 'cursor-grab'
         }`}
         style={{ backgroundColor: theme.bg }}
-        onWheel={handleWheel}
+        ref={viewportRef}
+              tabIndex={compact?-1:0}
+              aria-label="Карта: стрелки для перемещения, плюс и минус для масштаба, Home для сброса"
+              onKeyDown={keyboardMap}
+              onDoubleClick={e=>{if (compact) return; if(!(e.target as Element).closest('[data-interactive="true"]'))zoomAt(e.clientX,e.clientY,1.4);}}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
+              onLostPointerCapture={handlePointerUp}
       >
         <svg
           ref={svgRef}
@@ -486,7 +510,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
               ? undefined
               : `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
             transformOrigin: 'center center',
-            transition: isDragging ? 'none' : 'transform 100ms cubic-bezier(0.16, 1, 0.3, 1)',
+            transition: 'none',
           }}
         >
           {/* Background paper/canvas */}

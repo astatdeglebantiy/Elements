@@ -12,7 +12,6 @@ import { MapThemeId, Point2D, PolityType } from '../types/city';
 import { NavTarget } from '../types/navigation';
 import { BIOMES, ELEMENTALS, getElemental } from '../data/elementals';
 import { ERAS, IDEOLOGIES, MAP_THEMES, POLITY_LABELS, RACES, RELIGIONS } from '../data/doctrines';
-import { WORLD_COLS, WORLD_ROWS } from '../engine/worldGenerator';
 import { HeraldryEmblem } from './HeraldryEmblem';
 import { CrossLink } from './CrossLink';
 import {
@@ -71,6 +70,8 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
   focusGreatPlaceId,
   focusContinentId,
 }) => {
+  const WORLD_COLS = world.cols;
+  const WORLD_ROWS = world.rows;
   const svgRef = useRef<SVGSVGElement | null>(null);
   const [zoom, setZoom] = useState(1.1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
@@ -102,6 +103,14 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
   const [selectedGreatPlace, setSelectedGreatPlace] = useState<WorldGreatPlace | null>(null);
   const [selectedContinent, setSelectedContinent] = useState<WorldContinent | null>(null);
   const [codexOpen, setCodexOpen] = useState(false);
+
+  useEffect(() => {
+    setSelectedCity(prev => prev ? world.cities.find(c=>c.id===prev.id)??null : null);
+    setSelectedNode(prev=>prev?world.elementalNodes.find(c=>c.id===prev.id)??null:null);
+    setSelectedAlliance(prev=>prev?world.alliances.find(c=>c.id===prev.id)??null:null);
+    setSelectedGreatPlace(prev=>prev?world.greatPlaces.find(c=>c.id===prev.id)??null:null);
+    setSelectedContinent(prev=>prev?world.continents.find(c=>c.id===prev.id)??null:null);
+  },[world]);
 
   useEffect(() => {
     if (focusCityId) {
@@ -220,14 +229,34 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
     return meta.color;
   };
 
-  const handleWheel = (e: React.WheelEvent) => {
-    e.preventDefault();
-    const factor = e.deltaY < 0 ? 1.12 : 0.89;
-    setZoom((z) => Math.max(0.85, Math.min(4.2, Number((z * factor).toFixed(2)))));
+  const viewportRef=useRef<HTMLDivElement>(null);
+  const zoomAt=(x:number,y:number,factor:number)=>{
+    const element=viewportRef.current;if(!element)return;
+    const rect=element.getBoundingClientRect();
+    const next=Math.max(0.85,Math.min(4.2,zoom*factor));
+    const ratio=next/zoom;
+    const px=x-rect.left-rect.width/2,py=y-rect.top-rect.height/2;
+    setPan({x:px-(px-pan.x)*ratio,y:py-(py-pan.y)*ratio});
+    setZoom(next);
+  };
+  useEffect(()=>{
+
+    const element=viewportRef.current;if(!element)return;
+    const wheel=(e:WheelEvent)=>{e.preventDefault();zoomAt(e.clientX,e.clientY,Math.exp(-e.deltaY*0.0015));};
+    element.addEventListener('wheel',wheel,{passive:false});
+    return()=>element.removeEventListener('wheel',wheel);
+  },[zoom,pan]);
+  const keyboardMap=(e:React.KeyboardEvent<HTMLDivElement>)=>{
+
+    if(e.target!==e.currentTarget)return;
+    const move={ArrowLeft:[60,0],ArrowRight:[-60,0],ArrowUp:[0,60],ArrowDown:[0,-60]}[e.key];
+    if(move){e.preventDefault();setPan(p=>({x:p.x+move[0],y:p.y+move[1]}));}
+    if(e.key==='+'||e.key==='='||e.key==='-'){e.preventDefault();setZoom(z=>Math.max(0.85,Math.min(4.2,z*(e.key==='-'?0.8:1.25))));}
+    if(e.key==='Home'){e.preventDefault();setZoom(1);setPan({x:0,y:0});}
   };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if ((e.target as HTMLElement).closest('[data-interactive="true"]')) return;
+    if (e.button!==0 || (e.target as Element).closest('[data-interactive="true"]')) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     activePointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
@@ -331,7 +360,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                   Мир {world.worldName}
                 </h1>
                 <span className="hidden md:inline text-xs font-mono-tabular text-[#6B5A42]">
-                  {world.width}×{world.height} · {world.cities.length} поселений · {world.alliances.length} альянсов
+                  {world.cols}×{world.rows} ячеек · {world.cities.length} поселений · {world.alliances.length} альянсов
                 </span>
               </div>
 
@@ -379,11 +408,16 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                 isDragging ? 'cursor-grabbing' : 'cursor-grab'
               }`}
               style={{ backgroundColor: themeId === 'blueprint' ? '#061523' : '#264E6B' }}
-              onWheel={handleWheel}
+              ref={viewportRef}
+              tabIndex={0}
+              aria-label="Карта: стрелки для перемещения, плюс и минус для масштаба, Home для сброса"
+              onKeyDown={keyboardMap}
+              onDoubleClick={e=>{ if(!(e.target as Element).closest('[data-interactive="true"]'))zoomAt(e.clientX,e.clientY,1.4);}}
               onPointerDown={handlePointerDown}
               onPointerMove={handlePointerMove}
               onPointerUp={handlePointerUp}
               onPointerCancel={handlePointerUp}
+              onLostPointerCapture={handlePointerUp}
             >
               <svg
                 ref={svgRef}
@@ -392,7 +426,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                 style={{
                   transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
                   transformOrigin: 'center center',
-                  transition: isDragging ? 'none' : 'transform 100ms cubic-bezier(0.16, 1, 0.3, 1)',
+                  transition: 'none',
                 }}
               >
                 {/* 1. Biome Cells */}
@@ -867,8 +901,8 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
 
           {/* Legend Strip: Biomes + Icon Key */}
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 px-3 py-2 bg-[#FAF6EC] border border-[#D4C39C] rounded-xl text-[11px] text-[#5C4B35]">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              {presentBiomes.slice(0, 7).map((b) => (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 max-h-24 overflow-y-auto">
+              {presentBiomes.map((b) => (
                 <span key={b.id} className="inline-flex items-center gap-1.5">
                   <span
                     className="w-2.5 h-2.5 rounded-xs border border-black/20"

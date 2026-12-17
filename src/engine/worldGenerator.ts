@@ -32,15 +32,15 @@ import { generateHeraldry } from './heraldry';
 import { computeScienceProfile } from './scienceEngine';
 import { computeCityCausality } from './causalityEngine';
 
-const WORLD_W = 2400;
-const WORLD_H = 1500;
+const BASE_WORLD_W = 2400;
+const BASE_WORLD_H = 1500;
 export const WORLD_COLS = 76;
 export const WORLD_ROWS = 48;
 
 function hash2D(ix: number, iy: number, seed: number): number {
-  let n = ix * 374761393 + iy * 668265263 + seed * 1442695041;
-  n = (n ^ (n >> 13)) * 1274126177;
-  return ((n ^ (n >> 16)) >>> 0) / 4294967296;
+  let n = (Math.imul(ix,374761393) + Math.imul(iy,668265263) + Math.imul(seed,1442695041)) | 0;
+  n = Math.imul(n ^ (n >>> 13),1274126177);
+  return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
 }
 
 function smoothstep(t: number): number {
@@ -115,7 +115,16 @@ const REGION_COLORS = [
   '#3F6212', '#0369A1', '#9333EA', '#C2410C', '#475569',
 ];
 
-export function generateWorld(seed: number): WorldMapData {
+export type Landform = 'terra' | 'pangaea' | 'archipelago' | 'remote';
+export interface WorldSettings { size: 1 | 2 | 4; landform: Landform }
+export const DEFAULT_WORLD_SETTINGS: WorldSettings = { size: 2, landform: 'terra' };
+
+export function generateWorld(seed: number, settings: WorldSettings = DEFAULT_WORLD_SETTINGS): WorldMapData {
+  const scale = Math.sqrt(settings.size);
+  const WORLD_W = Math.round(BASE_WORLD_W * scale);
+  const WORLD_H = Math.round(BASE_WORLD_H * scale);
+  const WORLD_COLS = Math.round(76 * scale);
+  const WORLD_ROWS = Math.round(48 * scale);
   const rng = mulberry32(seed);
   const pick = <T,>(arr: T[]): T => arr[Math.floor(rng() * arr.length)];
 
@@ -169,12 +178,12 @@ export function generateWorld(seed: number): WorldMapData {
     .map((t) => t.id);
 
   // Great Place Archetypes: 7..9 of 12
-  const gpArchetypeCount = 7 + Math.floor(rng() * 3);
+  const gpArchetypeCount = Math.min(GREAT_PLACE_ARCHETYPES.length, 7 + Math.floor(rng() * 3) + settings.size - 1);
   const selectedGpArchetypes = shuffleWithRng(GREAT_PLACE_ARCHETYPES, rng).slice(0, gpArchetypeCount);
 
   // Determine how the continents became separated (from dawn vs cataclysmic sundering!)
   const sunderedLate = rng() > 0.38;
-  const sunderingNote = sunderedLate
+  const sunderingNote = settings.landform === 'pangaea' ? 'Единый материк объединяет несколько историко-культурных областей; сухопутные связи способствуют обмену.' : sunderedLate
     ? 'Некогда западный и восточный материки были соединены Великим Перешейком, по которому расселились древние народы. Во II эпоху океанский пролом расколол сушу, породив две несхожие цивилизации.'
     : 'С самого Сотворения материки были разделены Бездонным Проливом. Различные стихии и изоляция породили на них совершенно разные науки, веры и общественные уклады.';
 
@@ -222,6 +231,17 @@ export function generateWorld(seed: number): WorldMapData {
     },
   ];
 
+  if (settings.landform === 'pangaea') {
+    for (const continent of continents) {
+      continent.name = continent.id === 'cont_west' ? 'Запад Пангея' : continent.id === 'cont_east' ? 'Восток Пангея' : 'Юг Пангея';
+      continent.label = continent.name;
+      continent.isolationLevel = 'connected';
+      continent.separationEra = 'Единый материк';
+      continent.separationCause = 'Границы культурных областей, а не океанов.';
+      continent.culturalDivergence = 'Различия сформированы местной историей и стихиями.';
+    }
+  }
+
   const dx = WORLD_W / WORLD_COLS;
   const dy = WORLD_H / WORLD_ROWS;
 
@@ -261,22 +281,28 @@ export function generateWorld(seed: number): WorldMapData {
       // Carve oceanic Sundering Channel between West and East continents!
       const riftCenter = sunderingXBase + Math.sin(ny * 6.2 + seed * 0.01) * 0.045;
       const distRift = Math.abs(nx - riftCenter);
-      if (distRift < 0.075 && ny < 0.72) {
+      if (settings.landform !== 'pangaea' && distRift < (settings.landform === 'remote' ? 0.12 : 0.075) && ny < 0.72) {
         const carve = Math.cos((distRift / 0.075) * (Math.PI / 2));
         elevation -= carve * 0.44;
       }
       // Also carve a storm strait above the Southern Archipelago
-      if (ny > 0.68 && ny < 0.76 && nx > 0.25 && nx < 0.8) {
+      if (settings.landform !== 'pangaea' && ny > 0.68 && ny < 0.76 && nx > 0.25 && nx < 0.8) {
         elevation -= 0.24;
       }
 
+      if (settings.landform === 'pangaea') {
+        const basin = Math.hypot((nx - 0.5) / 0.48, (ny - 0.5) / 0.46);
+        elevation = 0.63 - basin * 0.24 + (nElev - 0.5) * 0.28;
+      } else if (settings.landform === 'archipelago') {
+        elevation = (fbm(nx * 11, ny * 8, seed + 431, 4) * 1.12 - 0.10) * edgeMask;
+      }
       elevation = Math.max(0, Math.min(1, elevation));
 
       const moisture = fbm(nx * 6.2 + 7.1, ny * 4.8 + 3.4, seed + 777, 4);
       const latTemp = 1 - Math.abs(ny - 0.5) * 1.9;
       const temperature = Math.max(
         0,
-        Math.min(1, latTemp * 0.78 + (1 - elevation) * 0.28 + (rng() - 0.5) * 0.05)
+        Math.min(1, latTemp * 0.80 + (1 - elevation) * 0.17 - Math.max(0, elevation - 0.5) * 0.45 + (rng() - 0.5) * 0.05)
       );
 
       const isLand = elevation >= 0.41;
@@ -308,14 +334,14 @@ export function generateWorld(seed: number): WorldMapData {
     (c) => c.isLand && c.x > 130 && c.x < WORLD_W - 130 && c.y > 100 && c.y < WORLD_H - 100
   );
   const elementalNodes: ElementalNode[] = [];
-  const nodeCount = Math.min(12, Math.max(6, Math.floor(landCells.length / 130)));
+  const nodeCount = Math.min(22, Math.max(9, Math.floor(landCells.length / 170)));
 
   for (let i = 0; i < nodeCount && landCells.length > 0; i++) {
     let bestCell = landCells[Math.floor(rng() * landCells.length)];
     for (let tryIdx = 0; tryIdx < 16; tryIdx++) {
       const cand = landCells[Math.floor(rng() * landCells.length)];
       const tooClose = elementalNodes.some(
-        (n) => Math.hypot(n.pos.x - cand.x, n.pos.y - cand.y) < 260
+        (n) => Math.hypot(n.pos.x - cand.x, n.pos.y - cand.y) < 150
       );
       if (!tooClose) {
         bestCell = cand;
@@ -375,41 +401,22 @@ export function generateWorld(seed: number): WorldMapData {
       }
     }
 
-    if (nearNode && nearDist < 170) {
-      const elem = getElemental(nearNode.elementalId);
-      if (elem.visualStyle === 'flame' && cell.elevation > 0.52) {
-        cell.biome = 'ash_volcano';
-        continue;
-      }
-      if (elem.visualStyle === 'void' && nearDist < 130) {
-        cell.biome = 'void_rift';
-        continue;
-      }
-      if (elem.visualStyle === 'crystal' && cell.elevation > 0.54) {
-        cell.biome = 'crystal_peaks';
-        continue;
-      }
-      if (elem.visualStyle === 'frost' && nearDist < 130) {
-        cell.biome = 'ice_tundra';
-        continue;
-      }
-      if (elem.visualStyle === 'nature' && cell.moisture > 0.4) {
-        cell.biome = 'enchanted_forest';
-        continue;
-      }
+    if (nearNode && nearDist < 170 * nearNode.intensity) {
+      cell.biome = `elemental_${nearNode.elementalId}`;
+      continue;
     }
 
-    if (cell.elevation > 0.7) {
+    if (cell.elevation > 0.64) {
       cell.biome = cell.temperature > 0.58 && cell.moisture < 0.42 ? 'ash_volcano' : 'crystal_peaks';
     } else if (cell.temperature < 0.27) {
       cell.biome = 'ice_tundra';
-    } else if (cell.temperature < 0.44) {
+    } else if (cell.temperature < 0.46) {
       cell.biome = cell.moisture > 0.5 ? 'boreal_taiga' : 'emerald_plains';
-    } else if (cell.moisture < 0.36 && cell.temperature > 0.53) {
+    } else if (cell.moisture < 0.43 && cell.temperature > 0.53) {
       cell.biome = 'sun_desert';
-    } else if (cell.moisture > 0.65) {
+    } else if (cell.moisture > 0.57) {
       cell.biome = cell.temperature > 0.55 ? 'mist_swamp' : 'enchanted_forest';
-    } else if (cell.moisture > 0.51) {
+    } else if (cell.moisture > 0.45) {
       cell.biome = 'enchanted_forest';
     } else {
       cell.biome = 'emerald_plains';
@@ -419,7 +426,7 @@ export function generateWorld(seed: number): WorldMapData {
   // Generate 16 Rivers
   const rivers: Point2D[][] = [];
   const highCells = rawCells.filter((c) => c.isLand && c.elevation > 0.62);
-  const riverStarts = [...highCells].sort(() => rng() - 0.5).slice(0, 16);
+  const riverStarts = shuffleWithRng(highCells, rng).slice(0, 16);
 
   const cellAt = (r: number, c: number) =>
     r >= 0 && r < WORLD_ROWS && c >= 0 && c < WORLD_COLS
@@ -662,10 +669,16 @@ export function generateWorld(seed: number): WorldMapData {
     { pool: southLand.length > 10 ? southLand : finalLand, isCityState: true, contId: 'cont_south' },
   ];
 
+  for (let i=0;i<Math.round(5*(settings.size-1));i++) {
+    const pool=[westLand,eastLand,southLand][i%3];
+    polityPlacements.push({pool,isCityState:i%3===2,contId:continents[i%3].id});
+  }
+
   const stateEraCandidates = manifestedEraIds.filter((e) => e !== 'tribal_dawn');
 
   polityPlacements.forEach((slot, i) => {
-    const pool = slot.pool.length > 0 ? slot.pool : finalLand;
+    const preferred = slot.pool.filter(c=>!cities.some(p=>p.pos.x===c.x&&p.pos.y===c.y));
+    const pool = preferred.length ? preferred : finalLand.filter(c=>!cities.some(p=>p.pos.x===c.x&&p.pos.y===c.y));
     if (pool.length === 0) return;
 
     let capCell = pool[Math.floor(rng() * pool.length)];
@@ -755,10 +768,12 @@ export function generateWorld(seed: number): WorldMapData {
     const rg = regions.find((r) => r.id === c.regionId);
     return rg && rg.polityType === 'state';
   });
-  for (let j = 0; j < 11 && stateCells.length > 0; j++) {
-    let cCell = stateCells[Math.floor(rng() * stateCells.length)];
+  for (let j = 0; j < 11 * settings.size && stateCells.length > 0; j++) {
+    const available=stateCells.filter(c=>!cities.some(p=>p.pos.x===c.x&&p.pos.y===c.y));
+    if(!available.length)break;
+    let cCell = pick(available);
     for (let t = 0; t < 15; t++) {
-      const cand = stateCells[Math.floor(rng() * stateCells.length)];
+      const cand = pick(available);
       if (cities.every((ct) => Math.hypot(ct.pos.x - cand.x, ct.pos.y - cand.y) > 155)) {
         cCell = cand;
         break;
@@ -769,10 +784,12 @@ export function generateWorld(seed: number): WorldMapData {
   }
 
   // 3. Unbound Free Villages (regionId: null)
-  for (let v = 0; v < 7 && finalLand.length > 0; v++) {
-    let vCell = finalLand[Math.floor(rng() * finalLand.length)];
+  for (let v = 0; v < 7 * settings.size && finalLand.length > 0; v++) {
+    const available=finalLand.filter(c=>!cities.some(p=>p.pos.x===c.x&&p.pos.y===c.y));
+    if(!available.length)break;
+    let vCell = pick(available);
     for (let t = 0; t < 18; t++) {
-      const cand = finalLand[Math.floor(rng() * finalLand.length)];
+      const cand = pick(available);
       if (cities.every((ct) => Math.hypot(ct.pos.x - cand.x, ct.pos.y - cand.y) > 135)) {
         vCell = cand;
         break;
@@ -784,10 +801,12 @@ export function generateWorld(seed: number): WorldMapData {
   // 4. Independent Tribes (regionId: null)
   const wildCells = finalLand.filter((c) => c.regionId === null);
   const tribePool = wildCells.length >= 10 ? wildCells : finalLand;
-  for (let tr = 0; tr < 6 && tribePool.length > 0; tr++) {
-    let tCell = tribePool[Math.floor(rng() * tribePool.length)];
+  for (let tr = 0; tr < 6 * settings.size && tribePool.length > 0; tr++) {
+    const available=tribePool.filter(c=>!cities.some(p=>p.pos.x===c.x&&p.pos.y===c.y));
+    if(!available.length)break;
+    let tCell = pick(available);
     for (let t = 0; t < 18; t++) {
-      const cand = tribePool[Math.floor(rng() * tribePool.length)];
+      const cand = pick(available);
       if (cities.every((ct) => Math.hypot(ct.pos.x - cand.x, ct.pos.y - cand.y) > 145)) {
         tCell = cand;
         break;
@@ -809,7 +828,7 @@ export function generateWorld(seed: number): WorldMapData {
 
     if (!isSea && finalLand.length > 0) {
       for (let t = 0; t < 20; t++) {
-        const cand = finalLand[Math.floor(rng() * finalLand.length)];
+        const cand = pick(finalLand);
         const farFromCities = cities.every(
           (ct) => Math.hypot(ct.pos.x - cand.x, ct.pos.y - cand.y) > 95
         );
@@ -1018,6 +1037,8 @@ export function generateWorld(seed: number): WorldMapData {
 
   return {
     seed,
+    cols: WORLD_COLS,
+    rows: WORLD_ROWS,
     worldName,
     width: WORLD_W,
     height: WORLD_H,

@@ -197,6 +197,7 @@ export interface CityConfig {
   continentId?: string;
   continentName?: string;
   isolationLevel?: ContinentIsolationLevel;
+  populationOverride?: number;
   rebellionBoost?: number; // 0..60 optional manual pressure knob
   anthemStyleOverride?: AnthemStyleId;
   eraLabel?: string;

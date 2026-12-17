@@ -46,7 +46,8 @@ export type WorldBiomeId =
   | 'ash_volcano'
   | 'crystal_peaks'
   | 'mist_swamp'
-  | 'void_rift';
+  | 'void_rift'
+  | `elemental_${string}`;
 
 export interface WorldBiomeMeta {
   id: WorldBiomeId;
@@ -83,7 +84,10 @@ export type GreatPlaceKind =
   | 'floating_spire'
   | 'leviathan_bones'
   | 'whispering_canyon'
-  | 'eternal_forge';
+  | 'eternal_forge'
+  | 'frozen_archive' | 'giant_gate' | 'glass_desert' | 'tidal_clock'
+  | 'root_labyrinth' | 'meteor_vault' | 'mirror_lake' | 'wind_organ'
+  | 'underground_sea' | 'moon_stairs' | 'opal_beacon' | 'cloud_gardens';
 
 export type GreatPlaceStatus = 'intact' | 'ruined' | 'lost';
 
@@ -193,6 +197,8 @@ export interface WorldCityPin {
   science: ScienceProfile;
   rebellionScore: number;
   causalHighlights: CausalFactor[];
+  population?: number;
+  economy?: SettlementEconomy;
 }
 
 export interface WorldManifestedCatalog {
@@ -205,7 +211,17 @@ export interface WorldManifestedCatalog {
   greatPlaceKinds: GreatPlaceKind[];
 }
 
+export interface SettlementEconomy {
+  food: number;
+  ore: number;
+  knowledge: number;
+  wealth: number;
+  shortage: number;
+}
+
 export interface WorldMapData {
+  cols: number;
+  rows: number;
   seed: number;
   worldName: string;
   width: number;
