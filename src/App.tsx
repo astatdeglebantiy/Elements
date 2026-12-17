@@ -31,6 +31,7 @@ import { generateWorld, type WorldSettings } from './engine/worldGenerator';
 import { simulateWorld, worldAtYear, FINAL_YEAR } from './engine/simulation';
 import { newProject, readProject, applyWorldEdits, type WorldProject } from './engine/worldProject';
 import { WorldSetup, WorldTimeline, SettlementList } from './components/WorldControls';
+import {NatureView} from './components/NatureView';
 import { StatesView } from './components/StatesView';
 import { CityMapCanvas } from './components/CityMapCanvas';
 import { ControlDeck } from './components/ControlDeck';
@@ -127,6 +128,8 @@ export default function App() {
     cityId?: string;
     greatPlaceId?: string;
     continentId?: string;
+    natureId?:string;
+    regionId?:number;
   }>({});
   const [historyCat, setHistoryCat] = useState<HistoryEventCategory | 'all'>('all');
 
@@ -294,6 +297,7 @@ export default function App() {
         cityId: target.focusCityId,
         greatPlaceId: target.focusGreatPlaceId,
         continentId: target.focusContinentId,
+        natureId:target.focusNatureId,regionId:target.focusRegionId,
       });
       setActiveTab('world');
     } else if (target.tab === 'history') {
@@ -360,6 +364,7 @@ export default function App() {
   const navItems: { key: AppTab; label: string; mobileLabel: string; icon: React.ReactNode }[] = [
     { key: 'world', label: 'Карта мира', mobileLabel: 'Мир', icon: <Globe className="w-4 h-4" /> },
     { key: 'settlements', label: 'Поселения', mobileLabel: 'Города', icon: <MapIcon className="w-4 h-4" /> },
+    { key: 'nature', label: 'Природные объекты', mobileLabel: 'Природа', icon: <Compass className="w-4 h-4" /> },
     { key: 'states', label: 'Государства', mobileLabel: 'Страны', icon: <Compass className="w-4 h-4" /> },
     { key: 'history', label: 'История', mobileLabel: 'История', icon: <ScrollText className="w-4 h-4" /> },
     { key: 'scriptures', label: 'Писания', mobileLabel: 'Писания', icon: <BookOpen className="w-4 h-4" /> },
@@ -388,7 +393,7 @@ export default function App() {
               <button
                 key={item.key}
                 type="button"
-                onClick={() => setActiveTab(item.key)}
+                onClick={() => {if(item.key==='world')setWorldFocus({});setActiveTab(item.key);}}
                 className={`inline-flex items-center gap-1.5 px-1 py-1.5 whitespace-nowrap shrink-0 transition-colors border-b-2 ${
                   (activeTab === item.key || (item.key==='settlements'&&activeTab==='city'))
                     ? 'text-[#1B1610] border-[#854D0E] font-semibold'
@@ -416,12 +421,13 @@ export default function App() {
       {setup&&<WorldSetup project={project} onClose={()=>setSetup(false)} onGenerate={(seed,settings)=>replaceProject(newProject(seed,settings))} onImport={replaceProject}/>}
       <main className="flex-1 min-h-0 min-w-0 overflow-hidden flex flex-col">
         {storageError&&<p role="alert" className="text-red-800 px-4">Автосохранение недоступно — экспортируйте проект.</p>}
-        {(activeTab==='world'||activeTab==='states'||activeTab==='settlements'||activeTab==='history')&&
+        {(activeTab==='world'||activeTab==='states'||activeTab==='settlements'||activeTab==='nature'||activeTab==='history')&&
           <WorldTimeline world={world} year={year} onYear={setYear}/>}
         <div key={language} className="flex-1 min-h-0 overflow-y-auto atelier-scroll">
-        {activeTab==='settlements'&&<SettlementList world={world} onOpen={handleOpenCityFromWorld} onRandom={handleRandomCity}
+        {activeTab==='settlements'&&<SettlementList world={world} onOpen={handleOpenCityFromWorld} onMap={id=>navigateTo({tab:'world',focusCityId:id})} onRandom={handleRandomCity}
            sandbox={canEdit} onDelete={deleteSettlement}/>}
-        {activeTab==='states'&&<StatesView key={regionFocus??'all'} world={world} focusRegionId={regionFocus} onMap={id=>navigateTo({tab:'world',focusCityId:id})} onCity={handleOpenCityFromWorld}/>}
+        {activeTab==='states'&&<StatesView key={regionFocus??'all'} world={world} focusRegionId={regionFocus} onMap={id=>navigateTo({tab:'world',focusRegionId:id})} onCity={handleOpenCityFromWorld}/>}
+        {activeTab==='nature'&&<NatureView world={world} onMap={id=>navigateTo({tab:'world',focusNatureId:id})}/>}
         {activeTab === 'world' && (
           <WorldMapView
             world={world}
@@ -433,6 +439,7 @@ export default function App() {
             focusCityId={worldFocus.cityId}
             focusGreatPlaceId={worldFocus.greatPlaceId}
             focusContinentId={worldFocus.continentId}
+            focusNatureId={worldFocus.natureId} focusRegionId={worldFocus.regionId}
           />
         )}
 
@@ -440,6 +447,7 @@ export default function App() {
           <div className="max-w-[1440px] mx-auto px-3 sm:px-6 py-3 sm:py-4 lg:h-full lg:flex lg:flex-col">
             <div className="flex flex-wrap gap-2 mb-3 items-center">
               <button className="px-3 py-2 border border-[#CBB68B] rounded-lg" onClick={()=>setActiveTab('settlements')}>{translate("← Все поселения")}</button>
+              {world.cities.some(c=>c.id===config.id)&&<button className="px-3 py-2 border border-[#CBB68B] rounded-lg" onClick={()=>navigateTo({tab:'world',focusCityId:config.id})}>{translate("На карте")}</button>}
 
               {sandbox&&year===FINAL_YEAR?<button onClick={commitSettlement} className="px-3 py-2 bg-[#854D0E] text-white rounded-lg">{translate("Записать в мир")}</button>:<span className="text-xs text-[#6B5A42]">Просмотр · ручное редактирование доступно в песочнице в современную эпоху.</span>}
             </div>
@@ -561,7 +569,7 @@ export default function App() {
       {/* Mobile Fixed Bottom Navigation Bar (< md) */}
       <nav
         aria-label="Мобильная навигация"
-        className="md:hidden shrink-0 h-14 bg-[#FAF4E6]/98 border-t border-[#CBB68B] z-40 grid grid-cols-7"
+        className="md:hidden shrink-0 h-14 bg-[#FAF4E6]/98 border-t border-[#CBB68B] z-40 grid grid-cols-8"
       >
         {navItems.map((item) => {
           const active = activeTab === item.key || (item.key==='settlements'&&activeTab==='city');
@@ -569,8 +577,8 @@ export default function App() {
             <button
               key={item.key}
               type="button"
-              onClick={() => setActiveTab(item.key)}
-              className={`min-h-[44px] flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium transition-colors ${
+              onClick={() => {if(item.key==='world')setWorldFocus({});setActiveTab(item.key);}}
+              className={`min-h-[44px] flex flex-col items-center justify-center gap-0.5 text-[9px] sm:text-[10px] font-medium transition-colors ${
                 active ? 'text-[#854D0E] font-bold bg-[#EFE1C0]/60' : 'text-[#6B5A42]'
               }`}
             >

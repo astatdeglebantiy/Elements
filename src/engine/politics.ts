@@ -1,6 +1,7 @@
 import type { WorldAlliance, WorldCityPin, WorldMapData, WorldRegion, WorldTradeRoute, PoliticalRelation, HistoryEventCategory } from '../types/world';
 import type { SettlementState } from './simulation';
 import { generateHeraldry } from './heraldry';
+import {civicInstitution} from './civicInstitutions';
 import { mulberry32 } from './nameGenerator';
 
 type Country = { id:number; name:string; capitalId:string; foundedYear:number; color:string; stability:number };
@@ -98,8 +99,8 @@ export class Politics {
     }
     // Stability changes gradually with internal cohesion, shortages and distance.
     for(const c of [...this.countries.values()]){
-      const cap=capital(c), group=members(c.id);
-      const stress=group.reduce((sum,s)=>sum+s.economy.shortage*1.4+(1-this.culture(s.pin,cap.pin))*0.22+Math.min(0.22,distance(s.pin,cap.pin)/2600),0)/group.length;
+      const cap=capital(c), group=members(c.id),institution=civicInstitution(cap.pin.ideology);
+      const stress=group.reduce((sum,s)=>sum+s.economy.shortage*1.4+(1-this.culture(s.pin,cap.pin))*(.28-.12*institution.autonomy)+Math.min(.22,distance(s.pin,cap.pin)/2600)*(1.15-.3*institution.autonomy),0)/group.length;
       c.stability=clamp(c.stability+0.035-stress*0.25+(this.rng()-0.5)*0.035,0,1);
       if(c.stability<0.40){
         const dissident=group.filter(s=>s.pin.id!==c.capitalId&&s.population>=1000&&this.culture(s.pin,cap.pin)<0.67)
@@ -127,12 +128,12 @@ export class Politics {
       const k=key(a.id,b.id),prev=this.relations.get(k);
       if(!prev&&!trade&&(!land||d>580))continue;
       activePairs.add(k);
-      const affinity=this.culture(ac.pin,bc.pin);
-      let score=clamp((prev?.score??(affinity*70-35))+(affinity-0.5)*7+(trade?4:0)+(this.rng()-0.5)*14,-100,100);
+      const affinity=this.culture(ac.pin,bc.pin),openness=(civicInstitution(ac.pin.ideology).openness+civicInstitution(bc.pin.ideology).openness)/2;
+      let score=clamp((prev?.score??(affinity*70-35))+(affinity-0.5)*7+(openness-.5)*2+(trade?4:0)+(this.rng()-0.5)*14,-100,100);
       let status:PoliticalRelation['status']=prev?.status??'neutral';
       let since=prev?.since??year;
       if(status==='war'&&year-since>=60){
-        const strength=(c:Country)=>members(c.id).reduce((sum,s)=>sum+s.population*(1+s.technology*0.28),0)*(0.5+c.stability*0.5);
+        const strength=(c:Country)=>members(c.id).reduce((sum,s)=>sum+s.population*(1+s.technology*0.28),0)*(0.5+c.stability*0.5)*(.8+.4*civicInstitution(capital(c).pin.ideology).mobilization);
         const av=strength(a),bv=strength(b),winner=av>=bv?a:b,loser=winner===a?b:a;
         if(Math.max(av,bv)>Math.min(av,bv)*1.25&&this.rng()<0.65){
           const group=members(loser.id),winCap=capital(winner);

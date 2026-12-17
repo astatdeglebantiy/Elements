@@ -278,3 +278,48 @@ test('Terra has three major land masses and elemental lands precede settlement',
     }
   }
 });
+
+import {areaLabelPath,cellAtPoint} from '../src/engine/cartography';
+import {geographicLabels} from '../src/components/GeographicLabels';
+import {WorldMapView} from '../src/components/WorldMapView';
+import {NatureView} from '../src/components/NatureView';
+import {HeraldryEmblem} from '../src/components/HeraldryEmblem';
+import {generateHeraldry} from '../src/engine/heraldry';
+import {civicInstitution} from '../src/engine/civicInstitutions';
+import {IDEOLOGIES,RELIGIONS} from '../src/data/doctrines';
+test('geographic labels use river paths and connected areas, with a separate nature directory',()=>{
+  const world=generateWorld(3084,{size:1,landform:'terra'});
+  const features=naturalFeatures(world);
+  const labels=geographicLabels(world,features);
+  assert.equal(labels.filter(l=>l.kind==='river').length,world.rivers.length);
+  assert.deepEqual(labels.filter(l=>l.kind==='river').map(l=>l.path),world.rivers);
+  for(const f of features.filter(f=>f.cellIds?.length)){
+    const ids=new Set(f.cellIds);
+    const path=areaLabelPath(world,f.cellIds!);
+    assert.ok(path.length>1);
+    if(path.length>2)assert.ok(path.every(p=>ids.has(cellAtPoint(world,p)!.id)));
+  }
+  const noop=()=>{};
+  const html=renderToStaticMarkup(React.createElement(WorldMapView,{world,themeId:'parchment',onThemeChange:noop,onOpenCity:noop,onNavigate:noop}));
+  assert.match(html,/<textPath/);
+  assert.match(html,/data-region-id=/);
+  assert.match(html,/Сохранить в/);
+  assert.doesNotMatch(html,/Поселения мира/);
+  assert.match(html,/Выберите объект на карте/);
+  const natureHtml=renderToStaticMarkup(React.createElement(NatureView,{world,onMap:noop}));
+  assert.match(natureHtml,/Природные объекты/);
+  assert.match(natureHtml,/На карте/);
+});
+test('heraldry is seeded, diverse, and rendered in both flag and shield',()=>{
+  const charges=new Set<string>();
+  for(let seed=0;seed<200;seed++){
+    const religion=RELIGIONS[seed%RELIGIONS.length].id,ideology=IDEOLOGIES[seed%IDEOLOGIES.length].id;
+    const spec=generateHeraldry(seed,'solar',ideology,religion,'state');
+    charges.add(spec.charge);
+    assert.deepEqual(spec,generateHeraldry(seed,'solar',ideology,religion,'state'));
+    for(const variant of ['shield','flag'] as const)assert.match(renderToStaticMarkup(React.createElement(HeraldryEmblem,{spec,variant})),/<svg/);
+  }
+  assert.ok(charges.size>=30);
+  assert.ok(civicInstitution('federalism').autonomy>civicInstitution('imperial').autonomy);
+  assert.ok(civicInstitution('stratocracy').mobilization>civicInstitution('mercantile').mobilization);
+});

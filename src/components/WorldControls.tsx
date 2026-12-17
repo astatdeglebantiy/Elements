@@ -49,7 +49,7 @@ export function WorldTimeline({world,year,onYear}:{world:WorldMapData;year:numbe
   </section>;
 }
 
-export function SettlementList({world,onOpen,onRandom,sandbox,onDelete}:{world:WorldMapData;onOpen:(p:WorldCityPin)=>void;onRandom:()=>void;sandbox:boolean;onDelete:(id:string)=>void}){
+export function SettlementList({world,onOpen,onMap,onRandom,sandbox,onDelete}:{world:WorldMapData;onOpen:(p:WorldCityPin)=>void;onMap:(id:string)=>void;onRandom:()=>void;sandbox:boolean;onDelete:(id:string)=>void}){
   const [query,setQuery]=useState('');
   const cities=world.cities.filter(c=>c.name.toLowerCase().includes(query.toLowerCase()));
   return <section className="max-w-[1440px] mx-auto px-3 sm:px-6 py-4 space-y-4">
@@ -57,6 +57,7 @@ export function SettlementList({world,onOpen,onRandom,sandbox,onDelete}:{world:W
     <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-3">{cities.map(c=><article key={c.id} className="rounded-xl border border-[#CBB68B] bg-[#FAF6EC] p-3 min-w-0">
       <button onClick={()=>onOpen(c)} className="text-left w-full"><div className="flex items-center gap-3 mb-2"><HeraldryEmblem spec={c.heraldry} variant="shield" size={34}/><HeraldryEmblem spec={c.heraldry} variant="flag" size={42}/><span className="font-display font-bold text-lg break-words">{translate(c.name)}</span></div><div className="text-xs">{POLITY_LABELS[c.polityType].name} · {c.regionName??'Независимое поселение'} · {c.continentName}</div><div className="text-sm mt-2">{ERAS.find(e=>e.id===c.eraId)?.name} · {translate(BIOMES[c.biome]?.name)}</div><div className="text-sm mt-1">{c.population?.toLocaleString('ru-RU')??'—'} жителей · основано {c.foundedYear} г.</div></button>
       {c.economy&&<div className="grid grid-cols-2 text-xs mt-2 gap-1"><span>Специализация: {c.economy.specialization??"—"}</span><span>Запас пищи: {c.economy.resources?.food.stock??c.economy.food}</span><span>Знания: {c.economy.knowledge}</span><span>Казна: {c.economy.wealth}</span><span>Дефицит: {Math.round(c.economy.shortage*100)}%</span></div>}
+      <button className={btn+' mt-3 mr-2'} onClick={()=>onMap(c.id)}>{translate("На карте")}</button>
       {sandbox&&<button className={btn+' mt-3 text-red-800'} onClick={()=>onDelete(c.id)}>{translate("Удалить")}</button>}
     </article>)}</div>
     {!cities.length&&<p>В этом году поселений пока нет.</p>}

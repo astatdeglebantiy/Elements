@@ -74,6 +74,25 @@ export function generateHeraldry(
   else if (elem.visualStyle === 'crystal') charge = 'crystal';
   else if (elem.visualStyle === 'flame') charge = 'flame';
 
+  // Deterministic variations keep the symbolism cultural, without one emblem per religion.
+  const pools:Record<string,HeraldicCharge[]> = {
+    sun:['sun','eagle','comet','flower'],dragon:['dragon','serpent','lion','lightning'],
+    anvil:['anvil','hammer','tower','gear'],chalice:['chalice','wheat','flower','key'],
+    wave:['wave','anchor','ship','fish','bridge'],star:['star','comet','owl','raven'],
+    scales:['scales','key','book','bridge'],eye:['eye','owl','hourglass','book'],
+    tree:['tree','oak_leaf','flower','wheat','stag'],skull:['skull','raven','serpent','hourglass'],
+    gear:['gear','hammer','hourglass','key'],crescent:['crescent','owl','raven','comet'],
+    crown:['crown','lion','eagle','shield','tower'],sword:['sword','wolf','arrow','shield','tower'],
+    crystal:['crystal','mountain','comet','key'],flame:['flame','lightning','hammer','comet'],
+  };
+  const cultural:Partial<Record<ReligionId,HeraldicCharge[]>>={
+    ancestor_veneration:['stag','raven','oak_leaf','tower'],river_covenant:['bridge','fish','wave','anchor'],
+    moon_cycle:['crescent','owl','comet','hourglass'],earth_mother:['wheat','flower','oak_leaf','mountain'],
+    silent_path:['book','mountain','eye','key'],storm_rite:['lightning','eagle','ship','comet'],
+  };
+  const variants=cultural[religion]??pools[charge]??[charge];
+  charge=variants[Math.floor(rng()*variants.length)];
+
   const primaryColor = elem.color;
   let secondaryColor = SECONDARY_PALETTE[Math.floor(rng() * SECONDARY_PALETTE.length)];
   if (secondaryColor.toLowerCase() === primaryColor.toLowerCase()) {

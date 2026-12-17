@@ -15,6 +15,7 @@ export interface MapGeometry {
   relief:{area:MapArea;kind:'shadow'|'light'|'highland';opacity:number}[];
   biomes: {id:WorldBiomeId;area:MapArea}[];
   regions: {id:number;area:MapArea}[];
+  continents:{id:string;area:MapArea}[];
 }
 type Ring=number[][];
 function smoothRing(ring:Ring,passes:number):Ring{
@@ -59,23 +60,11 @@ export function buildMapGeometry(world:WorldMapData):MapGeometry{
   ];
   // Nearest simulation samples define categorical zones. Their masks are blurred
   // before contour extraction so borders are continuous, not tile-edge polylines.
-  const mask=(matches:(i:number)=>boolean)=>{
-    const c=world.cols,r=world.rows;
-    const base=world.cells.map((_,i)=>matches(i)?1:0);
-    const blur=base.map((v,i)=>{
-      let sum=v*4,weight=4;
-      const x=i%c,y=Math.floor(i/c);
-      for(const [dx,dy] of [[-1,0],[1,0],[0,-1],[0,1]]){
-        if(x+dx>=0&&x+dx<c&&y+dy>=0&&y+dy<r){sum+=base[(y+dy)*c+x+dx];weight++;}
-      }
-      return sum/weight;
-    });
-    return areaFor(blur,c,r,world.width,world.height,0.40,2);
-  };
   const biomes=[...new Set(world.cells.filter(c=>c.isLand).map(c=>c.biome))]
-    .map(id=>({id,area:mask(i=>world.cells[i].isLand&&world.cells[i].biome===id)}));
-  const regions=world.regions.map(region=>({id:region.id,area:mask(i=>world.cells[i].isLand&&world.cells[i].regionId===region.id)}));
-  return {land,shallows,biomes,regions,relief};
+    .map(id=>({id,area:maskMapArea(world,i=>world.cells[i].isLand&&world.cells[i].biome===id)}));
+  const regions=world.regions.map(region=>({id:region.id,area:maskMapArea(world,i=>world.cells[i].isLand&&world.cells[i].regionId===region.id)}));
+  const continents=world.continents.map(c=>({id:c.id,area:maskMapArea(world,i=>world.cells[i].isLand&&world.cells[i].continentId===c.id)}));
+  return {land,shallows,biomes,regions,continents,relief};
 }
 // Convert projected map geometry to lon/lat for the shared orthographic renderer.
 // D3 uses clockwise exterior geographic rings (small polygons).
@@ -87,4 +76,18 @@ export function geographicArea(area:MapArea,width:number,height:number):MultiPol
     if((index===0&&signed>0)||(index>0&&signed<0))converted.reverse();
     return converted;
   }))};
+}
+
+export function maskMapArea(world:WorldMapData,matches:(i:number)=>boolean):MapArea{
+    const c=world.cols,r=world.rows;
+    const base=world.cells.map((_,i)=>matches(i)?1:0);
+    const blur=base.map((v,i)=>{
+      let sum=v*4,weight=4;
+      const x=i%c,y=Math.floor(i/c);
+      for(const [dx,dy] of [[-1,0],[1,0],[0,-1],[0,1]]){
+        if(x+dx>=0&&x+dx<c&&y+dy>=0&&y+dy<r){sum+=base[(y+dy)*c+x+dx];weight++;}
+      }
+      return sum/weight;
+    });
+    return areaFor(blur,c,r,world.width,world.height,0.40,2);
 }

@@ -15,11 +15,13 @@ import { BIOMES, ELEMENTALS, getElemental } from '../data/elementals';
 import { ERAS, IDEOLOGIES, MAP_THEMES, POLITY_LABELS, RACES, RELIGIONS } from '../data/doctrines';
 import { HeraldryEmblem } from './HeraldryEmblem';
 import { CrossLink } from './CrossLink';
-import { buildMapGeometry } from '../engine/mapGeometry';
+import { buildMapGeometry,maskMapArea } from '../engine/mapGeometry';
 import { WorldGlobe } from './WorldGlobe';
 import {exportMap} from './mapExport';
+import {MapExportMenu} from './MapExportMenu';
 import { WorldMapObjects } from './WorldMapObjects';
-import { naturalFeatures,type NaturalFeature } from '../engine/cartography';
+import {GeographicLabels,geographicLabels} from './GeographicLabels';
+import { naturalFeatures,cellAtPoint,type NaturalFeature } from '../engine/cartography';
 import { MapInspector,type InspectorHandle,svgPoint,mapObjects,worldInfo } from './MapInspector';
 import {
   BookOpen,
@@ -45,6 +47,8 @@ interface WorldMapViewProps {
   focusCityId?: string;
   focusGreatPlaceId?: string;
   focusContinentId?: string;
+  focusNatureId?:string;
+  focusRegionId?:number;
 }
 
 function ptsToAttranslate(pts: Point2D[]): string {
@@ -73,12 +77,13 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
   activeCityId,
   focusCityId,
   focusGreatPlaceId,
-  focusContinentId,
+  focusContinentId,focusNatureId,focusRegionId,
 }) => {
   const [globe,setGlobe]=useState(false);
   const globeSvg=useRef<SVGSVGElement>(null);
   const maxZoom=6*Math.max(1,Math.round((world.cols/76)**2));
   const nature=useMemo(()=>naturalFeatures(world),[world]);
+  const geographic=useMemo(()=>geographicLabels(world,nature),[world,nature]);
   const [showNature,setShowNature]=useState(true);
   const [selectedNature,setSelectedNature]=useState<NaturalFeature|null>(null);
   const hover=useRef<InspectorHandle>(null);
@@ -90,6 +95,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
 
+  const moved=useRef(false);
   const activePointers = useRef<Map<number, { x: number; y: number }>>(new Map());
   const gestureRef = useRef({
     startX: 0,
@@ -106,11 +112,17 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
   const [showGreatPlaces, setShowGreatPlaces] = useState(true);
   const [showLeyLines, setShowLeyLines] = useState(true);
   const [showLabels, setShowLabels] = useState(true);
-  const [polityFilter, setPolityFilter] = useState<PolityType | 'all'>('all');
+
 
   const [selectedCity, setSelectedCity] = useState<WorldCityPin | null>(
-    () => world.cities.find((c) => c.id === activeCityId) || world.cities[0] || null
+    () => null
   );
+  const [selectedTradeId,setSelectedTradeId]=useState<string|null>(null);
+  const [selectedLeyIndex,setSelectedLeyIndex]=useState<number|null>(null);
+  const selectedTrade=world.tradeRoutes.find(r=>r.id===selectedTradeId);
+  const selectedLey=selectedLeyIndex!==null?world.leyLines[selectedLeyIndex]:undefined;
+  const [selectedRegionId,setSelectedRegionId]=useState<number|null>(null);
+  const selectedRegion=world.regions.find(r=>r.id===selectedRegionId);
   const [selectedNode, setSelectedNode] = useState<ElementalNode | null>(null);
   const [selectedAlliance, setSelectedAlliance] = useState<WorldAlliance | null>(null);
   const [selectedGreatPlace, setSelectedGreatPlace] = useState<WorldGreatPlace | null>(null);
@@ -125,45 +137,6 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
     setSelectedGreatPlace(prev=>prev?world.greatPlaces.find(c=>c.id===prev.id)??null:null);
     setSelectedContinent(prev=>prev?world.continents.find(c=>c.id===prev.id)??null:null);
   },[world]);
-
-  useEffect(() => {
-    if (focusCityId) {
-      const found = world.cities.find((c) => c.id === focusCityId);
-      if (found) {
-        setSelectedNode(null);
-        setSelectedAlliance(null);
-        setSelectedGreatPlace(null);
-        setSelectedContinent(null);
-        setSelectedCity(found);
-      }
-    }
-  }, [focusCityId, world.cities]);
-
-  useEffect(() => {
-    if (focusGreatPlaceId) {
-      const gp = world.greatPlaces.find((g) => g.id === focusGreatPlaceId);
-      if (gp) {
-        setSelectedCity(null);
-        setSelectedNode(null);
-        setSelectedAlliance(null);
-        setSelectedContinent(null);
-        setSelectedGreatPlace(gp);
-      }
-    }
-  }, [focusGreatPlaceId, world.greatPlaces]);
-
-  useEffect(() => {
-    if (focusContinentId) {
-      const ct = world.continents.find((c) => c.id === focusContinentId);
-      if (ct) {
-        setSelectedCity(null);
-        setSelectedNode(null);
-        setSelectedAlliance(null);
-        setSelectedGreatPlace(null);
-        setSelectedContinent(ct);
-      }
-    }
-  }, [focusContinentId, world.continents]);
 
   const theme = useMemo(
     () => MAP_THEMES.find((t) => t.id === themeId) || MAP_THEMES[0],
@@ -219,12 +192,14 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
     activePointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
     if (activePointers.current.size === 1) {
+      moved.current=false;
       setIsDragging(true);
       gestureRef.current.startX = e.clientX;
       gestureRef.current.startY = e.clientY;
       gestureRef.current.panX = pan.x;
       gestureRef.current.panY = pan.y;
     } else if (activePointers.current.size === 2) {
+      moved.current=true;
       const pts = Array.from(activePointers.current.values());
       const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
       gestureRef.current.pinchStartDist = Math.max(10, dist);
@@ -237,6 +212,8 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
     activePointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
     if (activePointers.current.size === 1 && isDragging) {
+      if(Math.hypot(e.clientX-gestureRef.current.startX,e.clientY-gestureRef.current.startY)>5)moved.current=true;
+      if(!moved.current)return;
       setPan({
         x: gestureRef.current.panX + (e.clientX - gestureRef.current.startX),
         y: gestureRef.current.panY + (e.clientY - gestureRef.current.startY),
@@ -254,6 +231,8 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
   };
 
   const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    const tap=e.type==='pointerup'&&activePointers.current.has(e.pointerId)&&activePointers.current.size===1&&!moved.current;
+    if(tap){const hit=document.elementsFromPoint(e.clientX,e.clientY).find(el=>el.hasAttribute('data-region-id')&&svgRef.current?.contains(el));if(showBorders&&hit)selectRegion(Number(hit.getAttribute('data-region-id')));else{const p=svgPoint(svgRef.current,e.clientX,e.clientY);if(p)selectAt(p);}}
     activePointers.current.delete(e.pointerId);
     if (activePointers.current.size === 0) {
       setIsDragging(false);
@@ -273,12 +252,35 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
     if(!p||!svg)return;
     setHover([...mapObjects(e.clientX,e.clientY,svg).slice(0,3),...worldInfo(world,p)]);
   };
-  const clear=()=>{setSelectedCity(null);setSelectedNode(null);setSelectedAlliance(null);setSelectedGreatPlace(null);setSelectedContinent(null);setSelectedNature(null);};
+  const clear=()=>{setSelectedTradeId(null);setSelectedLeyIndex(null);setSelectedRegionId(null);setSelectedCity(null);setSelectedNode(null);setSelectedAlliance(null);setSelectedGreatPlace(null);setSelectedContinent(null);setSelectedNature(null);};
+  const selectTrade=(id:string)=>{clear();setSelectedTradeId(id);};
+  const selectLey=(i:number)=>{clear();setSelectedLeyIndex(i);};
+  const selectRegion=(id:number)=>{clear();setSelectedRegionId(id);};
   const selectNature=(n:NaturalFeature)=>{clear();setSelectedNature(n);};
-  const filteredCities = useMemo(() => {
-    if (polityFilter === 'all') return world.cities;
-    return world.cities.filter((c) => c.polityType === polityFilter);
-  }, [world.cities, polityFilter]);
+  const selectAt=(p:Point2D)=>{
+    const cell=cellAtPoint(world,p);if(!cell){clear();return;}
+    if(showBorders&&cell.regionId!==null&&world.regions.some(r=>r.id===cell.regionId)){selectRegion(cell.regionId);return;}
+    if(showNature){const feature=nature.find(n=>n.cellIds?.includes(cell.id));if(feature){selectNature(feature);return;}}
+    const continent=world.continents.find(c=>c.id===cell.continentId&&cell.isLand);clear();if(continent)setSelectedContinent(continent);
+  };
+  const selectedArea=useMemo(()=>{
+    if(selectedRegion)return geometry.regions.find(r=>r.id===selectedRegion.id)?.area;
+    if(selectedContinent)return geometry.continents.find(c=>c.id===selectedContinent.id)?.area;
+    const ids=selectedNature?.cellIds??(selectedNode?world.cells.filter(c=>c.elementalSourceId===selectedNode.id).map(c=>c.id):undefined);
+    if(ids?.length){const set=new Set(ids);return maskMapArea(world,i=>set.has(world.cells[i].id));}
+  },[geometry,world,selectedRegion,selectedContinent,selectedNature,selectedNode]);
+  useEffect(()=>{
+    const city=world.cities.find(c=>c.id===focusCityId),place=world.greatPlaces.find(c=>c.id===focusGreatPlaceId),continent=world.continents.find(c=>c.id===focusContinentId),feature=nature.find(c=>c.id===focusNatureId),region=world.regions.find(c=>c.id===focusRegionId);
+    const p=city?.pos??place?.pos??continent?.center??feature?.pos??region?.center;
+    if(!p)return;
+    clear();setGlobe(false);
+    if(city)setSelectedCity(city);else if(place){setShowGreatPlaces(true);setSelectedGreatPlace(place);}else if(continent)setSelectedContinent(continent);else if(feature){setShowNature(true);setSelectedNature(feature);}else if(region){setShowBorders(true);setSelectedRegionId(region.id);}
+    const el=viewportRef.current;if(!el)return;
+    const frame=requestAnimationFrame(()=>{const scale=Math.min(el.clientWidth/world.width,el.clientHeight/world.height),z=Math.min(maxZoom,continent?1.6:2.75);setZoom(z);setPan({x:(world.width/2-p.x)*scale*z,y:(world.height/2-p.y)*scale*z});});
+    return()=>cancelAnimationFrame(frame);
+  },[focusCityId,focusGreatPlaceId,focusContinentId,focusNatureId,focusRegionId,world.seed]);
+
+  const filteredCities=world.cities;
 
   const selectedCityRegion =
     selectedCity && selectedCity.regionId !== null
@@ -332,14 +334,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                   {translate("100 стихий")}
                 </button>
 
-                <button
-                  type="button"
-                  onClick={()=>exportWorld("svg")}
-                  className="inline-flex items-center gap-1 min-h-[30px] px-2.5 py-1 text-xs font-medium text-[#1B1610] bg-[#FAF6EC] border border-[#CBB68B] rounded-lg hover:bg-[#F3E9D2] transition-colors whitespace-nowrap"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  SVG
-                </button><button className="px-2 py-1 text-xs border rounded-lg" onClick={()=>exportWorld("png")}>PNG</button>
+                <MapExportMenu onExport={exportWorld}/>
               </div>
             </div>
 
@@ -379,17 +374,18 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                 <g clipPath="url(#world-land-clip)">
                   {geometry.biomes.map(({id,area})=><path key={id} d={area.path} fill={getCellFill(id)} fillRule="evenodd" stroke={getCellFill(id)} strokeWidth="1.1"/>)}
                   {themeId!=='blueprint'&&geometry.relief.map((r,i)=><path key={i} d={r.area.path} fill={r.kind==='light'?'#fff8db':r.kind==='highland'?'#877358':'#1d352c'} opacity={r.opacity} fillRule="evenodd" pointerEvents="none"/>)}
-                  {showBorders&&geometry.regions.map(({id,area})=><path key={id} d={area.path} fill={world.regions.find(r=>r.id===id)?.color} fillOpacity=".10" stroke={world.regions.find(r=>r.id===id)?.color??'#5C4033'} strokeWidth="2.2" strokeDasharray="6 3" fillRule="evenodd"/>)}
+                  {showBorders&&geometry.regions.map(({id,area})=><path key={id} data-region-id={id} d={area.path} fill={world.regions.find(r=>r.id===id)?.color} fillOpacity=".10" stroke={world.regions.find(r=>r.id===id)?.color??'#5C4033'} strokeWidth="2.2" strokeDasharray="6 3" fillRule="evenodd"/>)}
                 </g>
+                {selectedArea&&<path data-selected-area="true" d={selectedArea.path} fill="#f6d371" fillOpacity=".35" stroke="#ffdf83" strokeWidth={2.5*markerScale/zoom} fillRule="evenodd" pointerEvents="none"/>}
                 {/* 2. Rivers */}
                 <g>
                   {world.rivers.map((riv, idx) => (
                     <path
-                      key={`riv_${idx}`} id={`river_label_${idx}`} data-map-info={nature[idx]?.name??"Река"}
+                      key={`riv_${idx}`} data-map-info={nature[idx]?.name??"Река"} data-interactive={showNature?"true":undefined} onClick={()=>showNature&&nature[idx]&&selectNature(nature[idx])}
                       d={smoothPath(riv[0].x>riv[riv.length-1].x?[...riv].reverse():riv)}
                       fill="none"
-                      stroke={themeId === 'blueprint' ? '#38BDF8' : '#7CB5D3'}
-                      strokeWidth="3.2"
+                      stroke={selectedNature?.id===nature[idx]?.id?'#ffdf83':themeId === 'blueprint' ? '#38BDF8' : '#7CB5D3'}
+                      strokeWidth={selectedNature?.id===nature[idx]?.id?5:3.2}
                       strokeLinecap="round"
                       strokeLinejoin="round"
                     />
@@ -397,7 +393,6 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                 </g>
 
                 <path d={geometry.land.path} fill="none" stroke={themeId==='blueprint'?'#60A5FA':'#334238'} strokeWidth="2.2"/>
-                {showLabels&&showNature&&world.rivers.map((riv,i)=>nature[i]&&<text key={i} fontSize={11*markerScale/zoom} fill="#284e60" fontFamily="Georgia, serif" fontStyle="italic" dy={-4*markerScale/zoom} pointerEvents="none"><textPath href={`#river_label_${i}`} startOffset="50%" textAnchor="middle">{mapName(nature[i].name.replace(/^Река /,translate("Река")+" "))}</textPath></text>)}
                 {/* 4B. Trade Routes & Oceanic Isolation Barriers */}
                 {showTradeRoutes && (
                   <g>
@@ -408,12 +403,12 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                       const mx = (a.pos.x + b.pos.x) / 2;
                       const my = (a.pos.y + b.pos.y) / 2 + (rt.isMaritime ? 38 : -24);
                       return (
-                        <g key={rt.id} data-map-info={`Торговый путь: ${translate(rt.name)} · ${rt.goods} · ${rt.shipments?.reduce((s,x)=>s+x.quantity,0)??0} ед.`}>
+                        <g key={rt.id} data-interactive="true" onClick={()=>selectTrade(rt.id)} className="cursor-pointer" data-map-info={`Торговый путь: ${translate(rt.name)} · ${rt.goods} · ${rt.shipments?.reduce((s,x)=>s+x.quantity,0)??0} ед.`}>
                           <path
                             d={rt.path?.map((p,i)=>`${i?"L":"M"} ${p.x} ${p.y}`).join(" ")??`M ${a.pos.x} ${a.pos.y} Q ${mx} ${my} ${b.pos.x} ${b.pos.y}`}
                             fill="none"
-                            stroke={rt.blockedByIsolation ? '#DC2626' : rt.color}
-                            strokeWidth={rt.blockedByIsolation ? 2.2 : 2.5}
+                            stroke={selectedTradeId===rt.id?'#ffdf83':rt.blockedByIsolation ? '#DC2626' : rt.color}
+                            strokeWidth={selectedTradeId===rt.id?5:rt.blockedByIsolation ? 2.2 : 2.5}
                             strokeDasharray={rt.blockedByIsolation ? '4 7' : '2 4'}
                             opacity={rt.blockedByIsolation ? 0.72 : 0.78}
                           />
@@ -450,12 +445,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                             key={`${al.id}_${i}`} data-map-info={`Союз: ${translate(al.name)}`}
                             data-interactive="true"
                             onClick={() => {
-                              setSelectedNature(null);
-                              setSelectedCity(null);
-                              setSelectedNode(null);
-                              setSelectedGreatPlace(null);
-                              setSelectedContinent(null);
-                              setSelectedAlliance(al);
+                              clear();setSelectedAlliance(al);
                             }}
                             d={`M ${a.pos.x} ${a.pos.y} Q ${mx} ${my} ${b.pos.x} ${b.pos.y}`}
                             fill="none"
@@ -479,13 +469,13 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                       const el = getElemental(ll.elementalId);
                       return (
                         <line
-                          key={`ley_${idx}`} data-map-info={`Магическая линия: ${translate(el.nameRu)}`}
+                          key={`ley_${idx}`} data-interactive="true" onClick={()=>selectLey(idx)} className="cursor-pointer" data-map-info={`Магическая линия: ${translate(el.nameRu)}`}
                           x1={ll.from.x}
                           y1={ll.from.y}
                           x2={ll.to.x}
                           y2={ll.to.y}
-                          stroke={el.color}
-                          strokeWidth="2.2"
+                          stroke={selectedLeyIndex===idx?'#ffdf83':el.color}
+                          strokeWidth={selectedLeyIndex===idx?5:2.2}
                           strokeDasharray="9 7"
                           opacity={0.58}
                         />
@@ -493,11 +483,12 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                     })}
                   </g>
                 )}
+                {showLabels&&<GeographicLabels labels={geographic} project={p=>p} scale={markerScale/zoom} showNature={showNature} selectedId={selectedNature?.id??selectedContinent?.id} onFeature={selectNature} onContinent={p=>{clear();setSelectedContinent(p);}}/>}
                 <WorldMapObjects world={world} cities={filteredCities} nature={nature.filter(n=>n.kind!=='Река')} width={world.width} height={world.height}
-                  project={p=>p} scale={markerScale/zoom} selectedId={selectedCity?.id??selectedGreatPlace?.id??selectedNode?.id??selectedNature?.id??selectedContinent?.id}
+                  project={p=>p} scale={markerScale/zoom} selectedId={selectedCity?.id??selectedGreatPlace?.id??selectedNode?.id??(selectedRegion?`region_${selectedRegion.id}`:undefined)}
                   layers={{labels:showLabels,places:showGreatPlaces,ley:showLeyLines,borders:showBorders,nature:showNature}} ink={theme.ink} halo={theme.labelBg}
                   onCity={p=>{clear();setSelectedCity(p);}} onPlace={p=>{clear();setSelectedGreatPlace(p);}} onNode={p=>{clear();setSelectedNode(p);}}
-                  onContinent={p=>{clear();setSelectedContinent(p);}} onNature={selectNature} onRegion={id=>onNavigate?.({tab:'states',regionId:id})}/>
+                  onContinent={p=>{clear();setSelectedContinent(p);}} onNature={selectNature} onRegion={selectRegion}/>
                 {/* Ornate Double Frame */}
                 <rect
                   pointerEvents="none"
@@ -512,14 +503,14 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                 />
               </svg>
               {!globe&&<MapInspector ref={hover}/>}
-              {globe&&<WorldGlobe svgRef={globeSvg} maxZoom={maxZoom} world={world} nature={nature} cities={filteredCities} selectedNature={selectedNature?.id} onNature={selectNature} onRegion={id=>onNavigate?.({tab:'states',regionId:id})} geometry={geometry} themeId={themeId}
-                selectedCity={selectedCity?.id} selectedPlace={selectedGreatPlace?.id} selectedNode={selectedNode?.id}
+              {globe&&<WorldGlobe svgRef={globeSvg} maxZoom={maxZoom} world={world} nature={nature} cities={filteredCities} selectedNature={selectedNature?.id} onNature={selectNature} onRegion={selectRegion} geometry={geometry} themeId={themeId}
+                selectedCity={selectedCity?.id} selectedPlace={selectedGreatPlace?.id} selectedNode={selectedNode?.id} selectedContinent={selectedContinent?.id} selectedRegion={selectedRegion?.id} selectedArea={selectedArea} geographic={geographic} onGround={selectAt} onTrade={selectTrade} onLey={selectLey} selectedTrade={selectedTradeId??undefined} selectedLey={selectedLeyIndex??undefined}
                 layers={{borders:showBorders,alliances:showAlliances,trade:showTradeRoutes,places:showGreatPlaces,ley:showLeyLines,labels:showLabels,nature:showNature}}
-                onCity={city=>{setSelectedNature(null);setSelectedCity(city);setSelectedNode(null);setSelectedAlliance(null);setSelectedGreatPlace(null);setSelectedContinent(null);}}
-                onPlace={place=>{setSelectedNature(null);setSelectedGreatPlace(place);setSelectedCity(null);setSelectedNode(null);setSelectedAlliance(null);setSelectedContinent(null);}}
-                onNode={node=>{setSelectedNature(null);setSelectedNode(node);setSelectedCity(null);setSelectedAlliance(null);setSelectedGreatPlace(null);setSelectedContinent(null);}}
-                onContinent={continent=>{setSelectedNature(null);setSelectedContinent(continent);setSelectedCity(null);setSelectedNode(null);setSelectedAlliance(null);setSelectedGreatPlace(null);}}
-                onAlliance={alliance=>{setSelectedNature(null);setSelectedAlliance(alliance);setSelectedCity(null);setSelectedNode(null);setSelectedGreatPlace(null);setSelectedContinent(null);}}/>}
+                onCity={city=>{clear();setSelectedCity(city);}}
+                onPlace={place=>{clear();setSelectedGreatPlace(place);}}
+                onNode={node=>{clear();setSelectedNode(node);}}
+                onContinent={continent=>{clear();setSelectedContinent(continent);}}
+                onAlliance={alliance=>{clear();setSelectedAlliance(alliance);}}/>}
 
 
               {/* Layer Toggles (Top Left) */}
@@ -663,15 +654,28 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
         <aside className="lg:col-span-4 flex flex-col lg:h-full min-h-0 bg-[#FAF6EC] border border-[#D4C39C] rounded-xl overflow-hidden">
           <div className="p-3.5 sm:p-4 border-b border-[#E4D5B7] flex items-center justify-between gap-2 bg-[#F5ECD7]">
             <div>
-              <div className="text-xs text-[#6B5A42]">{translate("Летопись и политии")}</div>
-              <h2 className="font-display text-2xl font-bold text-[#1B1610]">
-                {world.worldName}
-              </h2>
+              <div className="text-xs text-[#6B5A42]">{translate("Предпросмотр")}</div>
+              <h2 className="font-display text-xl font-bold text-[#1B1610]">{world.worldName}</h2>
             </div>
-
+            {(selectedCity||selectedRegion||selectedNode||selectedAlliance||selectedGreatPlace||selectedContinent||selectedNature||selectedTrade||selectedLey)&&<button className="p-2 rounded hover:bg-[#EFE4CB]" aria-label={translate("Закрыть")} onClick={clear}><X size={18}/></button>}
           </div>
 
           <div className="flex-1 overflow-y-auto p-4 space-y-5 atelier-scroll">
+            {!selectedCity&&!selectedRegion&&!selectedNode&&!selectedAlliance&&!selectedGreatPlace&&!selectedContinent&&!selectedNature&&!selectedTrade&&!selectedLey&&<p className="text-sm text-[#6B5A42]">{translate("Выберите объект на карте")}</p>}
+            {selectedTrade&&<section className="space-y-3"><h3 className="font-display text-xl font-bold">{selectedTrade.name}</h3><p className="text-sm">{selectedTrade.isMaritime?'Морской путь':'Сухопутный путь'} · {selectedTrade.distance?.toFixed(0)??'—'}</p><p className="text-sm">{selectedTrade.goods}</p><p className="text-sm">Вместимость: {selectedTrade.capacity??0} · Поставлено: {selectedTrade.shipments?.reduce((n,s)=>n+s.quantity,0)??0}</p><div className="flex flex-wrap gap-2">{[selectedTrade.fromCityId,selectedTrade.toCityId].map(id=>{const c=world.cities.find(c=>c.id===id);return c&&<CrossLink key={id} label={c.name} onClick={()=>{clear();setSelectedCity(c);}}/>;})}</div></section>}
+            {selectedLey&&<section className="space-y-3"><h3 className="font-display text-xl font-bold">Магическая линия</h3><p className="text-sm">{getElemental(selectedLey.elementalId).nameRu}</p><p className="text-sm">{getElemental(selectedLey.elementalId).urbanTrait}</p>{onNavigate&&<CrossLink label="Стихия в каталоге" onClick={()=>onNavigate({tab:'catalog',category:'elementals',itemId:selectedLey.elementalId})}/>}</section>}
+            {selectedRegion&&<section className="space-y-4">
+              <div className="flex items-center gap-3"><HeraldryEmblem spec={selectedRegion.heraldry} size={48}/><HeraldryEmblem spec={selectedRegion.heraldry} variant="flag" size={48}/><div><h3 className="font-display font-bold text-xl">{selectedRegion.name}</h3><p className="text-xs text-[#6B5A42]">{selectedRegion.polityType==='state'?'Государство':'Город-государство'}</p></div></div>
+              <dl className="grid grid-cols-2 gap-3 text-sm border-y border-[#DFCEAA] py-3">
+                <div><dt className="text-xs text-[#6B5A42]">{translate("Жители")}</dt><dd>{world.cities.filter(c=>c.regionId===selectedRegion.id).reduce((n,c)=>n+(c.population??0),0).toLocaleString()}</dd></div>
+                <div><dt className="text-xs text-[#6B5A42]">{translate("Поселения")}</dt><dd>{world.cities.filter(c=>c.regionId===selectedRegion.id).length}</dd></div>
+                <div><dt className="text-xs text-[#6B5A42]">{translate("Столица")}</dt><dd>{world.cities.find(c=>c.id===selectedRegion.capitalCityId)?.name??'—'}</dd></div>
+                <div><dt className="text-xs text-[#6B5A42]">{translate("Стабильность")}</dt><dd>{Math.round((selectedRegion.stability??0)*100)}%</dd></div>
+                <div><dt className="text-xs text-[#6B5A42]">{translate("Идеология")}</dt><dd>{translate(IDEOLOGIES.find(x=>x.id===selectedRegion.ideology)?.name)}</dd></div>
+                <div><dt className="text-xs text-[#6B5A42]">{translate("Религия")}</dt><dd>{translate(RELIGIONS.find(x=>x.id===selectedRegion.religion)?.name)}</dd></div>
+              </dl>
+              <button className="w-full py-2.5 rounded-lg text-sm bg-[#854D0E] text-white" onClick={()=>onNavigate?.({tab:'states',regionId:selectedRegion.id})}>{translate("Подробнее о государстве")}</button>
+            </section>}
             {selectedNature&&<section className="p-3 rounded-lg border border-[#CBB68B] bg-[#F5ECD7] space-y-2"><div className="flex justify-between gap-2"><h3 className="font-display text-xl font-bold">{translate(selectedNature.name)}</h3><button aria-label={translate("Закрыть")}  onClick={()=>setSelectedNature(null)}><X size={16}/></button></div><p className="text-xs">{selectedNature.description}</p><p className="text-xs text-[#6B5A42]">{translate(BIOMES[selectedNature.biome]?.name)}</p></section>}
             {/* Selected Settlement Card */}
             {selectedCity && (
@@ -687,7 +691,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                     <div className="text-xs text-[#5C4B35] mt-0.5 flex flex-wrap items-center gap-x-2">
                       <span>
                         {selectedCityRegion
-                          ? <button className="underline decoration-dotted text-[#854D0E]" onClick={()=>onNavigate?.({tab:'states',regionId:selectedCityRegion.id})}>Государство: {translate(selectedCityRegion.name)}</button>
+                          ? <button className="underline decoration-dotted text-[#854D0E]" onClick={()=>selectRegion(selectedCityRegion.id)}>Государство: {translate(selectedCityRegion.name)}</button>
                           : selectedCity.polityType === 'city_state'
                           ? 'Суверенный город-государство'
                           : 'Свободное поселение без привязки к государству'}
@@ -730,7 +734,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                     ) : (
                       <span className="font-medium text-[#1B1610]">{selectedCityRace?.name}</span>
                     )}
-                    {selectedCitySecRace ? ` + ${translate(selectedCitySecRace.pluralName)}` : ''}
+                    {selectedCitySecRace&&<> + {onNavigate?<CrossLink tone="indigo" label={translate(selectedCitySecRace.pluralName)} onClick={()=>onNavigate({tab:'catalog',category:'races',itemId:selectedCitySecRace.id})}/>:translate(selectedCitySecRace.pluralName)}</>}
                   </div>
                   <div>
                     <span className="text-[#6B5A42]">{translate("Эпоха:")}</span>{' '}
@@ -1013,7 +1017,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                       </h3>
                       <p className="text-xs font-medium text-[#5C4B35]">{el.epithet}</p>
                       <p className="text-xs leading-relaxed text-[#3B2F21]">
-                        {el.urbanTrait} Исток формирует ближайший биом «{translate(BIOMES[el.biomeAffinity].name)}».
+                        {el.urbanTrait} {world.cells.some(c=>c.elementalSourceId===selectedNode.id)?'Исток образует собственную стихийную область.':'Исток не образует отдельной стихийной области.'}
                       </p>
                       {onNavigate && (
                         <CrossLink
@@ -1033,133 +1037,6 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
               </section>
             )}
 
-            <hr className="border-[#E4D5B7]" />
-
-            {/* Great Places & Lost Monuments Quick Strip */}
-            <section className="space-y-2">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-semibold text-[#1B1610] flex items-center gap-1.5">
-                  <LandmarkIcon className="w-3.5 h-3.5 text-[#854D0E]" />
-                  Великие места ({world.greatPlaces.length})
-                </span>
-                {onNavigate && (
-                  <CrossLink
-                    label="Все в Каталоге"
-                    onClick={() => onNavigate({ tab: 'catalog', category: 'great_places' })}
-                  />
-                )}
-              </div>
-              <div className="grid grid-cols-1 gap-1.5">
-                {world.greatPlaces.slice(0, 5).map((gp) => (
-                  <button
-                    key={gp.id}
-                    type="button"
-                    onClick={() => {
-                      if (gp.status === 'lost' && onNavigate) {
-                        onNavigate({ tab: 'history', category: 'great_place' });
-                      } else {
-                        setSelectedCity(null);
-                        setSelectedNode(null);
-                        setSelectedAlliance(null);
-                        setSelectedContinent(null);
-                        setSelectedGreatPlace(gp);
-                      }
-                    }}
-                    className="w-full min-h-[36px] flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-left text-xs bg-[#F5ECD7] border border-[#E0CFA8] hover:bg-[#EFE1C0]"
-                  >
-                    <span className="truncate font-medium text-[#1B1610]">
-                      {gp.status === 'lost' ? '† ' : '❖ '}
-                      {translate(gp.name)}
-                    </span>
-                    <span
-                      className={`text-[10px] shrink-0 ${
-                        gp.status === 'lost' ? 'text-[#9A3412]' : 'text-[#6B5A42]'
-                      }`}
-                    >
-                      {translate(gp.statusLabel)}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </section>
-
-            <hr className="border-[#E4D5B7]" />
-
-            <details className="space-y-2"><summary className="text-sm font-semibold cursor-pointer">Природные объекты ({nature.length})</summary><div className="grid gap-1 max-h-64 overflow-auto">{nature.map(n=><button className="text-left rounded-md px-2 py-1.5 text-xs bg-[#F5ECD7] hover:bg-[#EFE1C0]" key={n.id} onClick={()=>{setShowNature(true);selectNature(n);}}>{translate(n.name)}</button>)}</div></details>
-            {/* Settlements Filter & Quick List */}
-            <section className="space-y-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <h4 className="text-xs font-semibold text-[#1B1610]">
-                  Поселения мира ({filteredCities.length})
-                </h4>
-              </div>
-
-              <div className="flex flex-wrap gap-1">
-                {(
-                  [
-                    ['all', 'Все'],
-                    ['state', 'Державы'],
-                    ['city_state', 'Полисы'],
-                    ['city', 'Города'],
-                    ['village', 'Сёла'],
-                    ['tribe', 'Племена'],
-                  ] as [PolityType | 'all', string][]
-                ).map(([k, label]) => (
-                  <button
-                    key={k}
-                    type="button"
-                    onClick={() => setPolityFilter(k)}
-                    className={`min-h-[34px] sm:min-h-[26px] px-2 py-1 text-[11px] font-medium rounded-md border transition-colors ${
-                      polityFilter === k
-                        ? 'bg-[#854D0E] border-[#854D0E] text-white'
-                        : 'bg-[#F3E9D2] border-[#DCCB9E] text-[#4E3E2A] hover:bg-[#EAE0C5]'
-                    }`}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-
-              <div className="space-y-1 max-h-64 overflow-y-auto pr-1 atelier-scroll">
-                {filteredCities.map((c) => {
-                  const el = getElemental(c.elementalId);
-                  const isSel = selectedCity?.id === c.id;
-                  const race = RACES.find((r) => r.id === c.raceId);
-                  return (
-                    <button
-                      key={c.id}
-                      type="button"
-                      onClick={() => {
-                        clear();
-                        setSelectedCity(c);
-                      }}
-                      className={`w-full min-h-[42px] sm:min-h-[34px] flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-left text-xs transition-colors ${
-                        isSel
-                          ? 'bg-[#EFE1C0] text-[#713F12] font-semibold border border-[#CBB68B]'
-                          : 'hover:bg-[#F3E9D2] text-[#1B1610]'
-                      }`}
-                    >
-                      <div className="flex items-center gap-2 min-w-0">
-                        <HeraldryEmblem spec={c.heraldry} variant="shield" size={20} />
-                        <div className="min-w-0">
-                          <div className="truncate">{translate(c.name)}</div>
-                          <div className="text-[10px] text-[#6B5A42] truncate">
-                            {POLITY_LABELS[c.polityType].name} · {race?.pluralName}
-                          </div>
-                        </div>
-                      </div>
-                      <span className="inline-flex items-center gap-1 text-[11px] text-[#5C4B35] shrink-0">
-                        <span
-                          className="w-2 h-2 rounded-xs"
-                          style={{ backgroundColor: el.color }}
-                        />
-                        {translate(el.nameRu)}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
           </div>
         </aside>
       </div>

@@ -2,6 +2,18 @@ export type Language = "ru" | "en";
 let language: Language = "ru";
 export function setLanguage(value:Language){language=value;}
 const english:Record<string,string> = {
+  "Институты власти":"Institutions",
+  "Местная автономия":"Local autonomy",
+  "Открытость":"Openness",
+  "Мобилизация":"Mobilization",
+  "Сохранить в":"Save as",
+  "Предпросмотр":"Preview",
+  "Выберите объект на карте":"Select an object on the map",
+  "Природные объекты":"Natural features",
+  "Поиск природных объектов":"Search natural features",
+  "Нет подходящих объектов":"No matching features",
+  "Подробнее о государстве":"State details",
+
   "Карта мира": "World map",
   "Мир": "World",
   "Поселения": "Settlements",

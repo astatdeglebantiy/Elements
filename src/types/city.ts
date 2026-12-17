@@ -142,7 +142,10 @@ export type HeraldicCharge =
   | 'star'
   | 'anvil'
   | 'wave'
-  | 'flame';
+  | 'flame'
+  | 'eagle' | 'wolf' | 'stag' | 'owl' | 'raven' | 'lion' | 'serpent' | 'fish'
+  | 'oak_leaf' | 'wheat' | 'flower' | 'mountain' | 'tower' | 'bridge' | 'anchor' | 'ship'
+  | 'book' | 'key' | 'hourglass' | 'hammer' | 'arrow' | 'shield' | 'comet' | 'lightning';
 
 export interface HeraldrySpec {
   shieldShape: HeraldicShieldShape;

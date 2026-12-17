@@ -16,6 +16,7 @@ import { CrossLink } from './CrossLink';
 import {MapInspector,MapLabels,svgPoint,mapObjects,type InspectorHandle} from './MapInspector';
 import {placeLabels,placeMarkers} from '../engine/cartography';
 import {exportMap} from './mapExport';
+import {MapExportMenu} from './MapExportMenu';
 
 interface CityMapCanvasProps {
   city: GeneratedCity;
@@ -424,25 +425,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
               </div>
             )}
 
-            {/* Exports */}
-            <button
-              type="button"
-              onClick={exportSvg}
-              title="Скачать векторный SVG"
-              className="hidden sm:inline-flex items-center gap-1 min-h-[30px] px-2.5 py-1 text-xs font-medium text-[#1B1610] bg-[#FAF6EC] border border-[#CBB68B] rounded-lg hover:bg-[#F3E9D2] transition-colors whitespace-nowrap shrink-0"
-            >
-              <Download className="w-3.5 h-3.5" />
-              SVG
-            </button>
-            <button
-              type="button"
-              onClick={exportPng}
-              title="Скачать изображение PNG"
-              className="hidden sm:inline-flex items-center gap-1 min-h-[30px] px-2.5 py-1 text-xs font-medium text-[#1B1610] bg-[#FAF6EC] border border-[#CBB68B] rounded-lg hover:bg-[#F3E9D2] transition-colors whitespace-nowrap shrink-0"
-            >
-              <Download className="w-3.5 h-3.5" />
-              PNG
-            </button>
+            <MapExportMenu onExport={format=>format==='svg'?exportSvg():exportPng()}/>
           </div>
         </div>
       )}

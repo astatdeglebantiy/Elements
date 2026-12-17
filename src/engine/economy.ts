@@ -67,7 +67,8 @@ export function runEconomy(states:SettlementState[],routes:WorldTradeRoute[],eco
       const a=m.accounts[r];a.price=unitPrice(r,a.stock,a.demand);
       a.consumed=Math.min(a.demand,a.stock);a.stock-=a.consumed;
       // Finite storage, food spoilage and resource decay.
-      a.lost=Math.min(a.stock,round(a.stock*(r==='food'?.28:.025))+Math.max(0,a.stock-Math.max(1,a.demand)*(r==='food'?2:5)));
+      const granaries=s.pin.traditions.includes('seed_banks')||s.pin.traditions.includes('winter_stores');
+      a.lost=Math.min(a.stock,round(a.stock*(r==='food'?(granaries?.16:.28):.025))+Math.max(0,a.stock-Math.max(1,a.demand)*(r==='food'?(granaries?3:2):5)));
       a.stock-=a.lost;
     }
     const food=m.accounts.food;
