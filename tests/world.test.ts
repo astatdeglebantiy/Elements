@@ -173,3 +173,89 @@ test('natural names are deterministic and correspond to generated geography',()=
     assert.deepEqual(features,naturalFeatures(worldAtYear(world,simulateWorld(world),FINAL_YEAR)));
   }
 });
+
+import {insidePolygon,nearestWallPoint,constrainStreets} from '../src/engine/streetGeometry';
+import {RESOURCE_IDS} from '../src/engine/economy';
+import React from 'react';
+import {renderToStaticMarkup} from 'react-dom/server';
+import {ControlDeck} from '../src/components/ControlDeck';
+import {CatalogView} from '../src/components/CatalogView';
+import {ScriptureView} from '../src/components/ScriptureView';
+
+test('minor streets stop within fortified perimeters, including a concave star fort',()=>{
+  const polygon=[{x:0,y:0},{x:100,y:0},{x:100,y:100},{x:60,y:100},{x:50,y:50},{x:40,y:100},{x:0,y:100}];
+  const clipped=constrainStreets([{id:'road',tier:'alley',points:[{x:-20,y:70},{x:120,y:70}]}],[{points:polygon,bastions:[],towers:[],gates:[],style:'star_fort',hasMoat:true}]);
+  assert.ok(clipped.length>=2);
+  let fortified=0,minor=0;
+  const world=generateWorld(3084);
+  for(const pin of world.cities.slice(0,20)){
+    const city=generateCity({...pin,populationOverride:pin.population,traditions:[...new Set([...pin.traditions,'bastions' as const])]});
+    if(!city.walls.length)continue;fortified++;
+    for(const s of city.streets.filter(s=>!s.gateApproach&&s.tier!=='aqueduct'&&s.tier!=='canal')){
+      if(s.tier==='alley'||s.tier==='local')minor++;
+      for(let i=1;i<s.points.length;i++){
+        const a=s.points[i-1],b=s.points[i],steps=Math.ceil(Math.hypot(b.x-a.x,b.y-a.y));
+        for(let k=0;k<=steps;k++){
+          const t=k/Math.max(1,steps),p={x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t};
+          assert.ok(insidePolygon(p,city.walls[0].points));
+          assert.ok(city.walls.every(w=>nearestWallPoint(p,w.points).distance>=(w.hasMoat?13:5)));
+        }
+      }
+    }
+    for(const wall of city.walls)assert.ok(wall.gates.every(g=>nearestWallPoint(g.pos,wall.points).distance<.01));
+  }
+  assert.ok(fortified>0&&minor>0);
+});
+test('multigood stocks, inputs and payments balance and trade follows terrain',()=>{
+  let shipped=0,sea=0,land=0;
+  for(const landform of ['terra','archipelago'] as const){
+    const base=generateWorld(8923,{size:2,landform}),sim=simulateWorld(base);
+    const prev=new Map<string,import('../src/types/world').SettlementEconomy>();
+    for(const frame of sim.frames){
+      let revenue=0,expense=0;
+      const importTotal=Object.fromEntries(RESOURCE_IDS.map(r=>[r,0])),exportTotal={...importTotal};
+      for(const s of frame.settlements){
+        const e=s.economy,a=e.resources!;
+        assert.equal(e.wealth,e.treasuryOpening!+e.tradeRevenue!-e.tradeExpense!);
+        assert.ok(e.wealth>=0);
+        revenue+=e.tradeRevenue!;expense+=e.tradeExpense!;
+        for(const r of RESOURCE_IDS){
+          const v=a[r];assert.ok(Object.values(v).every(n=>Number.isSafeInteger(n)&&n>=0));
+          assert.equal(v.stock,v.opening+v.produced+v.imported-v.exported-v.consumed-v.input-v.lost);
+          assert.ok(v.consumed<=v.demand);
+          if(prev.has(s.pin.id))assert.equal(v.opening,prev.get(s.pin.id)!.resources![r].stock);
+          importTotal[r]+=v.imported;exportTotal[r]+=v.exported;
+        }
+        prev.set(s.pin.id,e);
+      }
+      assert.equal(revenue,expense);
+      for(const r of RESOURCE_IDS)assert.equal(importTotal[r],exportTotal[r]);
+      for(const r of frame.completedTrade){
+        assert.ok(r.path&&r.path.length>1);
+        const sold=r.shipments!.reduce((sum,s)=>sum+s.quantity,0);shipped+=sold;
+        assert.ok(sold<=(r.capacity??0));
+        if(r.isMaritime)sea++;else {
+          land++;
+          for(const p of r.path!){
+            const x=Math.min(base.cols-1,Math.max(0,Math.floor(p.x/base.width*base.cols))),y=Math.min(base.rows-1,Math.max(0,Math.floor(p.y/base.height*base.rows)));
+            assert.ok(base.cells[y*base.cols+x].isLand);
+          }
+        }
+      }
+    }
+  }
+  assert.ok(shipped>0&&sea>0&&land>0);
+});
+test('read-only panels render data instead of sandbox editor buttons',()=>{
+  const world=generateWorld(3084),pin=world.cities[0],city=generateCity(pin);
+  const noop=()=>{};
+  const deck=(editable:boolean)=>renderToStaticMarkup(React.createElement(ControlDeck,{world,city,config:pin,editable,onChange:noop,onSaveCity:noop,isSaved:false}));
+  assert.doesNotMatch(deck(false),/Подобрать другое название|Новый seed ландшафта|disabled=""/);
+  assert.match(deck(true),/Подобрать другое название/);
+  const catalog=(editable:boolean)=>renderToStaticMarkup(React.createElement(CatalogView,{world,initialCategory:'races',editable,onNavigate:noop}));
+  assert.doesNotMatch(catalog(false),/Заселить город/);
+  assert.match(catalog(true),/Заселить город/);
+  const scriptures=(editable:boolean)=>renderToStaticMarkup(React.createElement(ScriptureView,{world,editable,initialReligion:pin.religion,initialRaceId:pin.raceId,initialElementalId:pin.elementalId,initialCityName:pin.name}));
+  assert.doesNotMatch(scriptures(false),/Новый список|<select/);
+  assert.match(scriptures(true),/Новый список/);
+});

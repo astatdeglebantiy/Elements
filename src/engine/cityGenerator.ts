@@ -18,6 +18,7 @@ import { generateChronicle, mulberry32 } from './nameGenerator';
 import { generateHeraldry } from './heraldry';
 import { computeScienceProfile } from './scienceEngine';
 import { computeCityCausality } from './causalityEngine';
+import {constrainStreets,nearestWallPoint} from './streetGeometry';
 
 const MAP_W = 1000;
 const MAP_H = 800;
@@ -1774,6 +1775,7 @@ export function generateCity(config: CityConfig): GeneratedCity {
       }
     }
 
+    for(const gate of gates)gate.pos=nearestWallPoint(gate.pos,wallPoints).point;
     walls.push({
       points: wallPoints,
       bastions,
@@ -1787,7 +1789,7 @@ export function generateCity(config: CityConfig): GeneratedCity {
       waterBodies.push({
         id: 'fortress_moat',
         kind: 'moat',
-        polyline: [...wallPoints, wallPoints[0]],
+        polyline: [...wallPoints, wallPoints[0]].map(p=>{const d=dist(p,cityCenter)||1;return lerpPt(cityCenter,p,1+13/d);}),
         width: 14,
       });
     }
@@ -1806,8 +1808,32 @@ export function generateCity(config: CityConfig): GeneratedCity {
     }
   }
 
+  // Ordinary streets stop before the defensive perimeter; only marked gate
+  // approaches cross it. Keep the actual road geometry valid, including export.
+  if(walls.length){
+    streets.splice(0,streets.length,...constrainStreets(streets,walls));
+    for(const [wi,wall] of walls.entries())for(const [gi,gate] of wall.gates.entries()){
+      const dx=gate.pos.x-cityCenter.x,dy=gate.pos.y-cityCenter.y,len=Math.hypot(dx,dy)||1;
+      const inner={x:gate.pos.x-dx/len*24,y:gate.pos.y-dy/len*24};
+      const outer={x:gate.pos.x+dx/len*(wall.hasMoat?39:22),y:gate.pos.y+dy/len*(wall.hasMoat?39:22)};
+      if(outer.x<0||outer.y<0||outer.x>MAP_W||outer.y>MAP_H||isInWater(outer,3))continue;
+      const nearby=streets.filter(s=>!s.gateApproach&&s.tier!=='canal'&&s.tier!=='aqueduct').flatMap(s=>s.points)
+        .filter(p=>dist(p,inner)<100).sort((a,b)=>dist(a,inner)-dist(b,inner)).slice(0,12);
+      for(const p of nearby){
+        const candidate:StreetSegment={id:`gate_connector_${wi}_${gi}`,points:[p,inner],tier:'local',linear:true};
+        const clipped=constrainStreets([candidate],walls);
+        if(clipped.length===1&&dist(clipped[0].points[0],p)<.1&&dist(clipped[0].points.at(-1)!,inner)<.1){streets.push(clipped[0]);break;}
+      }
+      streets.push({id:`gate_approach_${wi}_${gi}`,points:[inner,gate.pos,outer],tier:'arterial',name:gate.name,linear:true,gateApproach:true});
+    }
+  }
+
   // 7. COMPUTE BRIDGES WHERE STREETS CROSS RIVERS
   const bridges: { pos: Point2D; angle: number; width: number }[] = [];
+  for(const wall of walls.filter(w=>w.hasMoat))for(const gate of wall.gates){
+    const dx=gate.pos.x-cityCenter.x,dy=gate.pos.y-cityCenter.y,d=Math.hypot(dx,dy)||1;
+    if(streets.some(s=>s.gateApproach&&s.points[1]===gate.pos))bridges.push({pos:{x:gate.pos.x+dx/d*13,y:gate.pos.y+dy/d*13},angle:Math.atan2(dy,dx),width:9});
+  }
   if (mainRiverLine.length > 1) {
     for (const st of streets) {
       if (st.tier === 'alley' || st.tier === 'aqueduct') continue;

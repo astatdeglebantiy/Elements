@@ -246,6 +246,8 @@ export interface CityBlock {
 
 export interface StreetSegment {
   id: string;
+  linear?: boolean;
+  gateApproach?: boolean;
   points: Point2D[];
   tier: 'axial' | 'arterial' | 'local' | 'alley' | 'sacred_way' | 'canal' | 'aqueduct';
   name?: string;

@@ -77,6 +77,7 @@ export function applyWorldEdits(world: WorldMapData, edits: WorldProject['edits'
     regions,relations:world.relations?.filter(r=>regionIds.has(r.fromRegionId)&&regionIds.has(r.toRegionId)),
     cells:world.cells.map((c,i)=>({...c,regionId:ownership[i]<0?null:ownership[i]})),
     tradeRoutes:world.tradeRoutes.filter(r=>ids.has(r.fromCityId)&&ids.has(r.toCityId)),
+    completedTrade:world.completedTrade?.filter(r=>ids.has(r.fromCityId)&&ids.has(r.toCityId)),
     alliances:world.alliances.map(a=>{
       const pair=world.relations?.find(r=>a.id===`diplomacy_${Math.min(r.fromRegionId,r.toRegionId)}:${Math.max(r.fromRegionId,r.toRegionId)}`);
       const memberCityIds=pair?regions.filter(r=>r.id===pair.fromRegionId||r.id===pair.toRegionId).flatMap(r=>r.capitalCityId?[r.capitalCityId]:[]):a.memberCityIds.filter(id=>ids.has(id));

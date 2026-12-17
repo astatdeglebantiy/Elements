@@ -612,7 +612,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
                   return (
                     <g key={wb.id} data-map-info={({river:"Река",sea:"Море",lake:"Озеро",canal:"Канал",moat:"Ров"})[wb.kind]}>
                       <path
-                        d={smoothPath(wb.polyline)}
+                        d={wb.kind==="moat"?wb.polyline.map((p,i)=>`${i?"L":"M"} ${p.x} ${p.y}`).join(" "):smoothPath(wb.polyline)}
                         fill="none"
                         stroke={theme.waterStroke}
                         strokeWidth={(wb.width || 24) + 3}
@@ -621,7 +621,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
                         opacity={0.65}
                       />
                       <path
-                        d={smoothPath(wb.polyline)}
+                        d={wb.kind==="moat"?wb.polyline.map((p,i)=>`${i?"L":"M"} ${p.x} ${p.y}`).join(" "):smoothPath(wb.polyline)}
                         fill="none"
                         stroke={theme.water}
                         strokeWidth={wb.width || 24}
@@ -688,7 +688,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
                   <g key={st.id} data-map-info={st.name??({axial:"Главная улица",arterial:"Магистраль",local:"Улица",alley:"Переулок",sacred_way:"Священный путь",canal:"Канал",aqueduct:"Акведук"})[st.tier]}>
                     {(st.tier === 'axial' || st.tier === 'arterial') && (
                       <path
-                        d={smoothPath(st.points)}
+                        d={st.linear?st.points.map((p,i)=>`${i?"L":"M"} ${p.x} ${p.y}`).join(" "):smoothPath(st.points)}
                         fill="none"
                         stroke={theme.ink}
                         strokeOpacity={0.25}
@@ -698,7 +698,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
                       />
                     )}
                     <path
-                      d={smoothPath(st.points)}
+                      d={st.linear?st.points.map((p,i)=>`${i?"L":"M"} ${p.x} ${p.y}`).join(" "):smoothPath(st.points)}
                       fill="none"
                       stroke={strokeCol}
                       strokeWidth={sw}

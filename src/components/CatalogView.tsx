@@ -969,7 +969,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                             Бонус к науке: {r.scienceBonus >= 0 ? `+${r.scienceBonus}` : r.scienceBonus}
                           </div>
                         </div>
-                        <button
+                        {editable&&<button
                           type="button"
                           disabled={!editable}
                           title={!editable ? "Доступно в песочнице" : undefined}
@@ -977,7 +977,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                           className="disabled:opacity-40 disabled:cursor-not-allowed min-h-[34px] px-2.5 py-1 text-[11px] font-semibold bg-[#854D0E] text-white rounded-md hover:bg-[#713F12] shrink-0"
                         >
                           Заселить город
-                        </button>
+                        </button>}
                       </div>
                       <p className="text-xs text-[#3B2F21] leading-relaxed">{r.desc}</p>
                       <p className="text-xs text-[#5C4B35] leading-relaxed">{r.synergyTrait}</p>
@@ -1071,7 +1071,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                             <strong>Фортификация:</strong> {er.wallUpgrade}
                           </div>
                         </div>
-                        <button
+                        {editable&&<button
                           type="button"
                           disabled={!editable}
                           title={!editable ? "Доступно в песочнице" : undefined}
@@ -1079,7 +1079,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                           className="disabled:opacity-40 disabled:cursor-not-allowed min-h-[38px] px-3.5 py-1.5 text-xs font-semibold bg-[#854D0E] text-white rounded-lg hover:bg-[#713F12] shrink-0"
                         >
                           Перенести город в эпоху
-                        </button>
+                        </button>}
                       </div>
                       {renderCityLinks(citiesHere, 'Поселения этой эпохи:')}
                     </div>
@@ -1130,7 +1130,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                             {item.name}
                           </h3>
                         </div>
-                        <button
+                        {editable&&<button
                           type="button"
                           disabled={!editable}
                           title={!editable ? "Доступно в песочнице" : undefined}
@@ -1138,7 +1138,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                           className="disabled:opacity-40 disabled:cursor-not-allowed min-h-[34px] px-2.5 py-1 text-[11px] font-semibold bg-[#1E40AF] text-white rounded-md hover:bg-[#1E3A8A] shrink-0"
                         >
                           Применить
-                        </button>
+                        </button>}
                       </div>
                       <p className="text-xs italic text-[#5C4B35]">{item.subtitle}</p>
                       <p className="text-xs text-[#3B2F21] leading-relaxed">{item.mapEffect}</p>
@@ -1186,7 +1186,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                           </h3>
                           <p className="text-[11px] italic text-[#5C4B35]">{item.subtitle}</p>
                         </div>
-                        <button
+                        {editable&&<button
                           type="button"
                           disabled={!editable}
                           title={!editable ? "Доступно в песочнице" : undefined}
@@ -1194,7 +1194,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                           className="disabled:opacity-40 disabled:cursor-not-allowed min-h-[34px] px-2.5 py-1 text-[11px] font-semibold bg-[#9A3412] text-white rounded-md hover:bg-[#7C2D12] shrink-0"
                         >
                           Применить
-                        </button>
+                        </button>}
                       </div>
                       <p className="text-xs text-[#3B2F21] leading-relaxed">{item.mapEffect}</p>
                       <div className="pt-1 border-t border-[#DFCEAA]">
@@ -1247,7 +1247,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                             {t.name}
                           </h3>
                         </div>
-                        <button
+                        {editable&&<button
                           type="button"
                           disabled={!editable}
                           title={!editable ? "Доступно в песочнице" : undefined}
@@ -1255,7 +1255,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                           className="disabled:opacity-40 disabled:cursor-not-allowed min-h-[34px] px-2.5 py-1 text-[11px] font-semibold bg-[#0F766E] text-white rounded-md hover:bg-[#115E59] shrink-0"
                         >
                           Добавить в город
-                        </button>
+                        </button>}
                       </div>
                       <p className="text-xs text-[#3B2F21] leading-relaxed">{t.mapEffect}</p>
                       {renderCityLinks(citiesHere, 'Построено в:')}
@@ -1331,7 +1331,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                             {el.epithet}
                           </div>
                         </div>
-                        <button
+                        {editable&&<button
                           type="button"
                           disabled={!editable}
                           title={!editable ? "Доступно в песочнице" : undefined}
@@ -1339,7 +1339,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                           className="min-h-[32px] px-2.5 py-1 text-[11px] font-semibold bg-[#1B1610] text-white rounded-md hover:bg-[#3B2F21] shrink-0"
                         >
                           В город
-                        </button>
+                        </button>}
                       </div>
                       <p className="text-xs text-[#3B2F21] leading-relaxed">{el.urbanTrait}</p>
                       <div className="text-[11px] text-[#5C4B35]">
@@ -1377,7 +1377,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                         <h3 className="font-display text-xl font-bold text-[#1B1610]">
                           {POLITY_LABELS[pt].name}
                         </h3>
-                        <button
+                        {editable&&<button
                           type="button"
                           disabled={!editable}
                           title={!editable ? "Доступно в песочнице" : undefined}
@@ -1385,7 +1385,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                           className="min-h-[32px] px-2.5 py-1 text-[11px] font-semibold bg-[#854D0E] text-white rounded-md"
                         >
                           Выбрать
-                        </button>
+                        </button>}
                       </div>
                       <p className="text-xs text-[#3B2F21]">{POLITY_LABELS[pt].desc}</p>
                       {renderCityLinks(sampleCities, `Примеры (${sampleCities.length}):`)}
@@ -1445,7 +1445,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                           <span className="text-[#9A3412]">(Перекрыт океаном)</span>
                         )}
                       </div>
-                      <p className="text-[#5C4B35]">{rt.goods}</p>
+                      <p className="text-[#5C4B35]">{rt.goods}</p>{rt.shipments?.length?<p className="text-[11px]">Перевезено: {rt.shipments.reduce((sum,s)=>sum+s.quantity,0).toLocaleString("ru-RU")} ед. · лимит {rt.capacity} ед.</p>:null}
                     </div>
                   ))}
                 </div>

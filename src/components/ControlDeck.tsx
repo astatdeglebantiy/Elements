@@ -24,7 +24,8 @@ import {
   TRADITIONS,
 } from '../data/doctrines';
 import { ELEMENTALS, ELEMENTAL_CATEGORIES, getElemental } from '../data/elementals';
-import { ElementalCategory } from '../types/world';
+import { ElementalCategory,type WorldMapData } from '../types/world';
+import {EconomyPanel} from './EconomyPanel';
 import { NavTarget } from '../types/navigation';
 import { generateCityName } from '../engine/nameGenerator';
 import {
@@ -47,6 +48,7 @@ import {
 
 interface ControlDeckProps {
   editable: boolean;
+  world:WorldMapData;
   config: CityConfig;
   city: GeneratedCity;
   onChange: (next: CityConfig) => void;
@@ -57,6 +59,7 @@ interface ControlDeckProps {
 
 export const ControlDeck: React.FC<ControlDeckProps> = ({
   editable,
+  world,
   config,
   city,
   onChange,
@@ -65,7 +68,7 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({
   onNavigate,
 }) => {
   const [activeTab, setActiveTab] = useState<
-    'doctrines' | 'causality' | 'heraldry' | 'geography' | 'chronicle'
+    'doctrines' | 'causality' | 'heraldry' | 'geography' | 'chronicle' | 'economy'
   >('doctrines');
   const [elemCategory, setElemCategory] = useState<ElementalCategory | 'all'>('all');
   const [elemSearch, setElemSearch] = useState('');
@@ -213,6 +216,7 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({
           </div>
         </div>
 
+        {editable?<>
         {/* Name & Seed Row */}
         <div className="flex items-center gap-1.5 sm:gap-2">
           <input
@@ -246,6 +250,7 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({
           </button>
         </div>
 
+        </>:<div className="flex justify-between items-center gap-2"><h2 className="font-display text-xl font-semibold">{config.name}</h2><span className="text-xs text-[#6B5A42]">#{config.seed}</span></div>}
         {/* Key Metrics Strip */}
         <div className="grid grid-cols-3 gap-2 pt-2.5 mt-2.5 border-t border-[#E0CFA8]">
           <div>
@@ -271,7 +276,7 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({
 
       {!editable&&<p className="mx-4 mt-2 text-xs text-[#6B5A42]">Режим чтения: параметры поселения зафиксированы.</p>}
       {/* Section Tabs */}
-      <div className="grid grid-cols-5 gap-1 p-1 mx-3 mt-3 bg-[#EDE2C9] rounded-lg border border-[#D9C79E]">
+      <div className="grid grid-cols-3 gap-1 p-1 mx-3 mt-3 bg-[#EDE2C9] rounded-lg border border-[#D9C79E]">
         {(
           [
             ['doctrines', 'Уклад'],
@@ -279,6 +284,7 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({
             ['heraldry', 'Гимн'],
             ['geography', 'Рельеф'],
             ['chronicle', 'Хроника'],
+            ['economy', 'Хозяйство'],
           ] as const
         ).map(([tabId, label]) => (
           <button
@@ -298,7 +304,13 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({
 
       {/* Scrollable Body */}
       <div className="flex-1 overflow-y-auto p-4 space-y-5 atelier-scroll">
-        {activeTab === 'doctrines' && (
+        {activeTab === 'doctrines' && !editable&&<div className="space-y-4">{[
+          ['Статус',POLITY_LABELS[config.polityType].name,POLITY_LABELS[config.polityType].desc],
+          ['Эпоха',activeEra.name,activeEra.desc],['Раса',activeRace.name,activeRace.synergyTrait],
+          ['Идеология',activeIdeology.name,activeIdeology.mapEffect],['Религия',activeReligion.name,activeReligion.mapEffect],
+          ['Стихия',activeElemental.nameRu,activeElemental.urbanTrait]
+        ].map(([label,name,desc])=><section key={label}><div className="text-xs text-[#6B5A42]">{label}</div><h3 className="font-semibold">{name}</h3><p className="text-xs leading-relaxed">{desc}</p></section>)}<section><h3 className="font-semibold text-sm">Традиции</h3><ul className="space-y-1 text-xs">{TRADITIONS.filter(t=>config.traditions.includes(t.id)).map(t=><li key={t.id}>{t.name}</li>)}</ul></section>{config.secondaryRaceId&&<p className="text-xs">Союзный народ: {RACES.find(r=>r.id===config.secondaryRaceId)?.name}</p>}</div>}
+        {activeTab === 'doctrines' && editable && (
           <>
             {/* 01. Polity Type */}
             <section>
@@ -654,7 +666,7 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({
         {activeTab === 'causality' && (
           <div className="space-y-5">
             {/* Causal Pressure Controls */}
-            <section className="space-y-3">
+            {editable&&<section className="space-y-3">
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-semibold text-[#1B1610]">
                   Живые рычаги причинности
@@ -725,6 +737,7 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({
               </div>
             </section>
 
+            }
             {/* Telemetry Meters */}
             <section className="grid grid-cols-2 gap-2 text-xs">
               {[
@@ -884,6 +897,7 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({
                   <div className="text-[11px] text-[#5C4B35]">{anthem.instrumentLabel}</div>
                 </div>
 
+                {editable&&<>
                 {/* Orchestral Style Selector */}
                 <div className="grid grid-cols-2 gap-1.5">
                   {ANTHEM_STYLES.map((st) => {
@@ -944,6 +958,7 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({
                   </div>
                 </div>
 
+                </>}
                 {/* 32-step Symphonic Phrase Visualizer */}
                 <div className="grid grid-cols-16 gap-0.5 h-8 items-end">
                   {anthem.melodyMidi.slice(0, 16).map((m, idx) => {
@@ -1001,7 +1016,8 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({
           </div>
         )}
 
-        {activeTab === 'geography' && (
+        {activeTab === 'geography' && !editable&&<div className="space-y-4"><section><h3 className="text-xs text-[#6B5A42]">Ландшафт основания</h3><strong>{TERRAINS.find(t=>t.id===config.terrain)?.name}</strong><p className="text-xs">{TERRAINS.find(t=>t.id===config.terrain)?.desc}</p></section><section><h3 className="text-xs text-[#6B5A42]">Масштаб поселения</h3><strong>{SCALES.find(s=>s.id===config.scale)?.name}</strong><p className="text-xs">{city.metrics.urbanDensityLabel} · {city.metrics.fortificationLabel}</p></section></div>}
+        {activeTab === 'geography' && editable && (
           <>
             {/* Terrain */}
             <section>
@@ -1108,6 +1124,7 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({
           </>
         )}
 
+        {activeTab==='economy'&&<EconomyPanel economy={world.cities.find(c=>c.id===config.id)?.economy} routes={world.completedTrade??world.tradeRoutes} cityId={config.id} cities={world.cities}/>}
         {activeTab === 'chronicle' && (
           <div className="space-y-4">
             <div>

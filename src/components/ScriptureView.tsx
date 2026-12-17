@@ -144,6 +144,7 @@ export const ScriptureView: React.FC<ScriptureViewProps> = ({
             </div>
           </div>
 
+          {editable?<>
           {/* Race + Elemental Selectors */}
           <div className="space-y-3">
             <div>
@@ -185,6 +186,7 @@ export const ScriptureView: React.FC<ScriptureViewProps> = ({
             </div>
           </div>
 
+          </>:<div className="text-xs space-y-1"><p>Народ: {RACES.find(r=>r.id===readingRace)?.pluralName}</p><p>Стихия: {ELEMENTALS.find(el=>el.id===readingElement)?.nameRu}</p></div>}
           <hr className="border-[#E4D5B7]" />
 
           {/* Books for Selected Religion */}
@@ -288,7 +290,7 @@ export const ScriptureView: React.FC<ScriptureViewProps> = ({
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
-              <button
+              {editable&&<button
                 type="button"
                 disabled={!editable}
                 onClick={() => {if(editable)setVariationSeed((s) => s + 1);}}
@@ -296,7 +298,7 @@ export const ScriptureView: React.FC<ScriptureViewProps> = ({
               >
                 <RefreshCw className="w-3.5 h-3.5" />
                 Новый список
-              </button>
+              </button>}
               <button
                 type="button"
                 onClick={exportBookTxt}

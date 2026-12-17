@@ -501,6 +501,7 @@ export default function App() {
 
               <div className="lg:col-span-4 lg:h-full min-h-[540px]">
                 <ControlDeck
+                  world={world}
                   config={config}
                   city={city}
                   editable={canEdit}

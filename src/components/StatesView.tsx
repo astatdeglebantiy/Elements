@@ -1,3 +1,4 @@
+import {RESOURCE_IDS,RESOURCE_NAMES} from '../engine/economy';
 import React, {useState} from 'react';
 import type {WorldMapData,WorldCityPin,WorldRegion} from '../types/world';
 import {HeraldryEmblem} from './HeraldryEmblem';
@@ -46,6 +47,7 @@ export function StatesView({world,focusRegionId,onMap,onCity}:{world:WorldMapDat
           <div><div className="text-xs text-[#6B5A42]">Идеология</div>{IDEOLOGIES.find(e=>e.id===region.ideology)?.name}</div>
           <div><div className="text-xs text-[#6B5A42]">Религия</div>{RELIGIONS.find(e=>e.id===region.religion)?.name}</div>
         </div>
+        <details className="border border-[#DCCB9E] rounded-lg p-3"><summary className="font-semibold cursor-pointer">Хозяйство страны</summary><p className="text-xs text-[#6B5A42] mt-2">Сумма запасов и казны всех поселений, не отдельный государственный бюджет.</p><div className="grid grid-cols-2 gap-2 mt-2 text-xs"><span>Казна поселений</span><strong>{members(region.id).reduce((sum,c)=>sum+(c.economy?.wealth??0),0).toLocaleString('ru-RU')} м.</strong>{RESOURCE_IDS.map(r=><React.Fragment key={r}><span>{RESOURCE_NAMES[r]}</span><span>{members(region.id).reduce((sum,c)=>sum+(c.economy?.resources?.[r].stock??0),0).toLocaleString('ru-RU')} ед.</span></React.Fragment>)}</div></details>
         <div><h3 className="font-semibold mb-2">Поселения</h3><div className="grid sm:grid-cols-2 gap-2">
           {members(region.id).sort((a,b)=>(b.population??0)-(a.population??0)).map(c=><button key={c.id} className={button+' text-left flex gap-2 items-center'} onClick={()=>onCity(c)}><HeraldryEmblem spec={c.heraldry} variant="shield" size={24}/><span>{c.name}{c.isCapital?' ★':''}<small className="block text-[#6B5A42]">{c.population?.toLocaleString('ru-RU')} жит.</small></span></button>)}
         </div></div>

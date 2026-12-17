@@ -433,9 +433,9 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                       const mx = (a.pos.x + b.pos.x) / 2;
                       const my = (a.pos.y + b.pos.y) / 2 + (rt.isMaritime ? 38 : -24);
                       return (
-                        <g key={rt.id} data-map-info={`Торговый путь: ${rt.name} · ${rt.goods}`}>
+                        <g key={rt.id} data-map-info={`Торговый путь: ${rt.name} · ${rt.goods} · ${rt.shipments?.reduce((s,x)=>s+x.quantity,0)??0} ед.`}>
                           <path
-                            d={`M ${a.pos.x} ${a.pos.y} Q ${mx} ${my} ${b.pos.x} ${b.pos.y}`}
+                            d={rt.path?.map((p,i)=>`${i?"L":"M"} ${p.x} ${p.y}`).join(" ")??`M ${a.pos.x} ${a.pos.y} Q ${mx} ${my} ${b.pos.x} ${b.pos.y}`}
                             fill="none"
                             stroke={rt.blockedByIsolation ? '#DC2626' : rt.color}
                             strokeWidth={rt.blockedByIsolation ? 2.2 : 2.5}

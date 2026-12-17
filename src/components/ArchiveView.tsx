@@ -39,10 +39,10 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="font-display text-3xl font-bold text-[#1B1610]">
-            {subMode === 'saved' ? 'Архив поселений и знамён' : 'Сравнение укладов, эпох и рас'}
+            {(subMode === 'saved'||!editable) ? 'Архив поселений и знамён' : 'Сравнение укладов, эпох и рас'}
           </h1>
           <p className="text-sm text-[#5C4B35] mt-1">
-            {subMode === 'saved'
+            {(subMode === 'saved'||!editable)
               ? 'Сохранённые планы городов, сёл и племён с их геральдикой и стихиями.'
               : 'Сопоставьте два поселения на одном рельефе с разными расами, эпохами, идеологиями и верами.'}
           </p>
@@ -53,14 +53,14 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
             type="button"
             onClick={() => setSubMode('saved')}
             className={`min-h-[40px] sm:min-h-[32px] px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
-              subMode === 'saved'
+              (subMode === 'saved'||!editable)
                 ? 'bg-[#FAF6EC] text-[#1B1610] shadow-xs'
                 : 'text-[#6B5A42] hover:text-[#1B1610]'
             }`}
           >
             Сохранённые ({savedConfigs.length})
           </button>
-          <button
+          {editable&&<button
             type="button"
             disabled={!editable}
             onClick={() => setSubMode('compare')}
@@ -71,7 +71,7 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
             }`}
           >
             Сравнение укладов
-          </button>
+          </button>}
         </div>
       </div>
 

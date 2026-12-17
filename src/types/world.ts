@@ -120,6 +120,10 @@ export interface WorldTradeRoute {
   isMaritime: boolean;
   blockedByIsolation: boolean;
   goods: string;
+  path?: Point2D[];
+  distance?: number;
+  capacity?: number;
+  shipments?: TradeShipment[];
   color: string;
 }
 
@@ -217,7 +221,18 @@ export interface WorldManifestedCatalog {
   greatPlaceKinds: GreatPlaceKind[];
 }
 
+export type ResourceId='food'|'timber'|'stone'|'ore'|'metal'|'cloth'|'tools';
+export interface ResourceAccount {
+  opening:number; produced:number; demand:number; consumed:number; input:number;
+  imported:number; exported:number; lost:number; stock:number; price:number;
+}
+export interface TradeShipment {resource:ResourceId;fromCityId:string;toCityId:string;quantity:number;unitPrice:number}
 export interface SettlementEconomy {
+  resources?:Record<ResourceId,ResourceAccount>;
+  specialization?:string;
+  treasuryOpening?:number;
+  tradeRevenue?:number;
+  tradeExpense?:number;
   food: number;
   ore: number;
   knowledge: number;
@@ -255,6 +270,7 @@ export interface WorldMapData {
   greatPlaces: WorldGreatPlace[];
   alliances: WorldAlliance[];
   tradeRoutes: WorldTradeRoute[];
+  completedTrade?:WorldTradeRoute[];
 }
 
 export type HistoryEventCategory =
