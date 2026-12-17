@@ -23,7 +23,7 @@ import {
   TERRAINS,
   TRADITIONS,
 } from './data/doctrines';
-import { ELEMENTALS, getElemental } from './data/elementals';
+import { BIOMES, ELEMENTALS, getElemental } from './data/elementals';
 import { generateCity } from './engine/cityGenerator';
 import { generateCityName } from './engine/nameGenerator';
 import { generateWorld, type WorldSettings } from './engine/worldGenerator';
@@ -379,19 +379,19 @@ export default function App() {
             Атлас Элементов
           </a>
 
-          <nav className="hidden lg:flex flex-wrap items-center gap-3 text-sm font-medium">
+          <nav className="hidden md:flex order-last xl:order-none w-full xl:w-auto justify-center flex-wrap items-center gap-2 xl:gap-3 text-sm font-medium">
             {navItems.map((item) => (
               <button
                 key={item.key}
                 type="button"
                 onClick={() => setActiveTab(item.key)}
-                className={`py-1.5 whitespace-nowrap shrink-0 transition-colors border-b-2 ${
+                className={`inline-flex items-center gap-1.5 px-1 py-1.5 whitespace-nowrap shrink-0 transition-colors border-b-2 ${
                   (activeTab === item.key || (item.key==='settlements'&&activeTab==='city'))
                     ? 'text-[#1B1610] border-[#854D0E] font-semibold'
                     : 'text-[#6B5A42] border-transparent hover:text-[#1B1610]'
                 }`}
               >
-                {item.label}
+                {item.icon}<span className="hidden xl:inline">{item.label}</span><span className="xl:hidden">{item.mobileLabel}</span>
               </button>
             ))}
           </nav>
@@ -415,7 +415,7 @@ export default function App() {
         </div>
       </header>
 
-      <main className="flex-1 min-w-0 pb-16 lg:pb-0">
+      <main className="flex-1 min-w-0 pb-16 md:pb-0">
         {storageError&&<p role="alert" className="text-red-800 px-4">Автосохранение недоступно — экспортируйте проект.</p>}
         {(activeTab==='world'||activeTab==='states'||activeTab==='settlements'||activeTab==='history')&&
           <WorldControls key={project.seed+JSON.stringify(project.settings)} project={project} world={world} year={year} onYear={setYear}
@@ -450,6 +450,7 @@ export default function App() {
                 <div className="flex-1 min-h-0">
                   <CityMapCanvas
                     city={city}
+                    biomeName={world.cities.find(p=>p.id===config.id)?BIOMES[world.cities.find(p=>p.id===config.id)!.biome]?.name:undefined}
                     themeId={themeId}
                     onThemeChange={setThemeId}
                     layers={layers}
@@ -562,7 +563,7 @@ export default function App() {
       {/* Mobile Fixed Bottom Navigation Bar (< md) */}
       <nav
         aria-label="Мобильная навигация"
-        className="lg:hidden fixed bottom-0 inset-x-0 h-14 bg-[#FAF4E6]/98 border-t border-[#CBB68B] z-40 grid grid-cols-7"
+        className="md:hidden fixed bottom-0 inset-x-0 h-14 bg-[#FAF4E6]/98 border-t border-[#CBB68B] z-40 grid grid-cols-7"
       >
         {navItems.map((item) => {
           const active = activeTab === item.key || (item.key==='settlements'&&activeTab==='city');

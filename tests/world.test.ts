@@ -137,3 +137,39 @@ test('historical sovereignty, diplomacy and territorial ownership stay consisten
   }
   assert.ok(wars>0&&alliances>0&&transfers>0&&migrations>0);
 });
+
+import {naturalFeatures,placeLabels,placeMarkers} from '../src/engine/cartography';
+test('cartographic labels and displaced markers do not overlap in dense clusters',()=>{
+  const markers=Array.from({length:12},(_,i)=>({id:String(i),x:400+(i%3),y:300,radius:9,priority:100-i}));
+  const placed=placeMarkers(markers,800,600);
+  assert.equal(placed.length,markers.length);
+  assert.equal(placed[0].x,markers[0].x);
+  for(let i=0;i<placed.length;i++)for(let j=i+1;j<placed.length;j++){
+    const a=placed[i],b=placed[j];
+    assert.ok(Math.hypot(a.x-b.x,a.y-b.y)>=a.radius+b.radius);
+  }
+  const labels=placeLabels(placed.map(p=>({...p,name:'Название '+p.id,fontSize:12})),800,600,placed);
+  assert.ok(labels.length>0);
+  const overlaps=(a:{left:number;top:number;width:number;height:number},b:{left:number;top:number;width:number;height:number})=>a.left<b.left+b.width&&a.left+a.width>b.left&&a.top<b.top+b.height&&a.top+a.height>b.top;
+  for(let i=0;i<labels.length;i++){
+    const a=labels[i];
+    assert.ok(a.left>=0&&a.top>=0&&a.left+a.width<=800&&a.top+a.height<=600);
+    for(let j=i+1;j<labels.length;j++)assert.ok(!overlaps(a,labels[j]));
+    for(const p of placed)assert.ok(!overlaps(a,{left:p.x-p.radius,top:p.y-p.radius,width:2*p.radius,height:2*p.radius}));
+  }
+});
+test('natural names are deterministic and correspond to generated geography',()=>{
+  for(const landform of ['terra','pangaea','archipelago','remote'] as const){
+    const world=generateWorld(3084,{size:1,landform});
+    const features=naturalFeatures(world);
+    assert.deepEqual(features,naturalFeatures(world));
+    assert.ok(features.length>=8);
+    assert.equal(new Set(features.map(n=>n.name)).size,features.length);
+    for(const f of features){
+      assert.ok(f.pos.x>=0&&f.pos.y>=0&&f.pos.x<world.width&&f.pos.y<world.height);
+      assert.ok(BIOMES[f.biome]);
+      if(f.kind==='Море'||f.kind==='Океаническая область')assert.ok(f.biome==='deep_ocean'||f.biome==='shallow_sea');
+    }
+    assert.deepEqual(features,naturalFeatures(worldAtYear(world,simulateWorld(world),FINAL_YEAR)));
+  }
+});

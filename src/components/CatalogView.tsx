@@ -73,6 +73,12 @@ function renderManifestBadge(
   );
 }
 
+function MoreCities({cities,limit,onNavigate}:{cities:WorldCityPin[];limit:number;onNavigate:CatalogViewProps['onNavigate']}){
+  const [open,setOpen]=useState(false);
+  return <>{cities.slice(0,open?cities.length:limit).map(c=><CrossLink key={c.id} label={c.name} onClick={()=>onNavigate({tab:'world',focusCityId:c.id})}/>)}
+    {cities.length>limit&&<button type="button" aria-expanded={open} onClick={()=>setOpen(v=>!v)} className="text-[#854D0E] underline decoration-dotted font-medium">{open?'Свернуть':`+ ещё ${cities.length-limit}`}</button>}</>;
+}
+
 export const CatalogView: React.FC<CatalogViewProps> = ({
   world,
   initialCategory = 'symbols',
@@ -270,19 +276,10 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
 
   const renderCityLinks = (cities: WorldCityPin[] | undefined, prefix = 'В этом мире:') => {
     if (!cities || cities.length === 0) return null;
-    const shown = cities.slice(0, 4);
-    const extra = cities.length - shown.length;
     return (
       <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] pt-1.5 border-t border-[#DFCEAA]">
         <span className="text-[#6B5A42] font-medium">{prefix}</span>
-        {shown.map((c) => (
-          <CrossLink
-            key={c.id}
-            label={c.name}
-            onClick={() => onNavigate({ tab: 'world', focusCityId: c.id })}
-          />
-        ))}
-        {extra > 0 && <span className="text-[#6B5A42]">+ ещё {extra}</span>}
+        <MoreCities cities={cities} limit={4} onNavigate={onNavigate}/>
       </div>
     );
   };
@@ -638,23 +635,10 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                             Срабатывает в мире {world.worldName}:
                           </span>
                           {matchedCities.length > 0 ? (
-                            matchedCities.slice(0, 4).map((c) => (
-                              <CrossLink
-                                key={c.id}
-                                label={c.name}
-                                onClick={() =>
-                                  onNavigate({ tab: 'world', focusCityId: c.id })
-                                }
-                              />
-                            ))
+                            <MoreCities cities={matchedCities} limit={4} onNavigate={onNavigate}/>
                           ) : (
                             <span className="text-[#6B5A42] italic">
                               В текущем мире ни одно поселение не достигло порога
-                            </span>
-                          )}
-                          {matchedCities.length > 4 && (
-                            <span className="text-[#6B5A42]">
-                              + ещё {matchedCities.length - 4}
                             </span>
                           )}
                         </div>
@@ -761,18 +745,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                           <p className="text-[#5C4B35]">{cont.separationCause}</p>
                           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                             <span className="text-[#6B5A42]">Поселения ({citiesHere.length}):</span>
-                            {citiesHere.slice(0, 6).map((c) => (
-                              <CrossLink
-                                key={c.id}
-                                label={c.name}
-                                onClick={() => onNavigate({ tab: 'world', focusCityId: c.id })}
-                              />
-                            ))}
-                            {citiesHere.length > 6 && (
-                              <span className="text-[#6B5A42]">
-                                + ещё {citiesHere.length - 6}
-                              </span>
-                            )}
+                            <MoreCities cities={citiesHere} limit={6} onNavigate={onNavigate}/>
                           </div>
                           {gpHere.length > 0 && (
                             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">

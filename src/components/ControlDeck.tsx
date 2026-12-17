@@ -89,6 +89,7 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({
     };
   }, []);
 
+  useEffect(()=>{if(!editable)setAnthemLayers({lead:true,pad:true,bass:true,percussion:true});},[editable]);
   useEffect(() => {
     playerRef.current?.setLayers(anthemLayers);
   }, [anthemLayers]);
@@ -924,10 +925,13 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({
                         <button
                           key={trackKey}
                           type="button"
+                          disabled={!editable}
+                          aria-pressed={on}
+                          title={!editable?"Редактирование доступно в песочнице":undefined}
                           onClick={() =>
-                            setAnthemLayers((prev) => ({ ...prev, [trackKey]: !prev[trackKey] }))
+                            editable && setAnthemLayers((prev) => ({ ...prev, [trackKey]: !prev[trackKey] }))
                           }
-                          className={`min-h-[34px] px-1.5 py-1 text-[11px] font-medium rounded-md border transition-colors ${
+                          className={`disabled:cursor-not-allowed disabled:opacity-60 min-h-[34px] px-1.5 py-1 text-[11px] font-medium rounded-md border transition-colors ${
                             on
                               ? 'bg-[#0F766E] border-[#0F766E] text-white'
                               : 'bg-[#FAF6EC]/70 border-[#CBB68B] text-[#6B5A42]'

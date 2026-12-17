@@ -7,11 +7,13 @@ import {
   MapThemeId,
   Point2D,
 } from '../types/city';
-import { ERAS, MAP_THEMES, POLITY_LABELS, RACES } from '../data/doctrines';
+import { ERAS, MAP_THEMES, POLITY_LABELS, RACES, TERRAINS } from '../data/doctrines';
 import { NavTarget } from '../types/navigation';
 import { Download, Layers, Maximize2, Minus, Plus, RotateCcw, X } from 'lucide-react';
 import { HeraldryEmblem } from './HeraldryEmblem';
 import { CrossLink } from './CrossLink';
+import {MapInspector,MapLabels,svgPoint,mapObjects,type InspectorHandle} from './MapInspector';
+import {placeLabels,placeMarkers} from '../engine/cartography';
 
 interface CityMapCanvasProps {
   city: GeneratedCity;
@@ -21,6 +23,7 @@ interface CityMapCanvasProps {
   onToggleLayer?: (key: keyof LayerVisibility) => void;
   onNavigate?: (target: NavTarget) => void;
   compact?: boolean;
+  biomeName?:string;
 }
 
 function ptsToAttr(pts: Point2D[]): string {
@@ -198,6 +201,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
   onToggleLayer,
   onNavigate,
   compact = false,
+  biomeName,
 }) => {
   const svgRef = useRef<SVGSVGElement | null>(null);
   const [zoom, setZoom] = useState(1);
@@ -222,6 +226,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
     pinchStartZoom: 1,
   });
 
+  const hover=useRef<InspectorHandle>(null);
   const [selectedLandmark, setSelectedLandmark] = useState<Landmark | null>(null);
   const [selectedZoneInfo, setSelectedZoneInfo] = useState<{
     zone: BlockZone;
@@ -245,6 +250,18 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
   );
   const polityMeta = POLITY_LABELS[city.config.polityType];
 
+  const inspect=(e:React.PointerEvent<HTMLDivElement>)=>{
+    const svg=svgRef.current,p=svgPoint(svg,e.clientX,e.clientY);
+    if(!svg||!p||p.x<0||p.y<0||p.x>city.width||p.y>city.height){hover.current?.setLines([]);return;}
+    const objects=mapObjects(e.clientX,e.clientY,svg);
+    hover.current?.setLines([...objects,biomeName?`Биом: ${biomeName}`:`Местность: ${TERRAINS.find(t=>t.id===city.config.terrain)?.name??city.config.terrain}`,`Государство: ${city.config.regionName??'Не указано / независимое поселение'}`,`Поселение: ${city.config.name}`]);
+  };
+  const placedLandmarks=useMemo(()=>placeMarkers(city.landmarks.map(l=>({id:l.id,x:l.pos.x,y:l.pos.y,radius:12,priority:l.id===selectedLandmark?.id?100:65})),city.width,city.height),[city,selectedLandmark]);
+  const landmarkPositions=new Map(placedLandmarks.map(l=>[l.id,l]));
+  const labels=useMemo(()=>placeLabels([
+    ...placedLandmarks.map(m=>({...m,name:city.landmarks.find(l=>l.id===m.id)!.name,fontSize:10/Math.sqrt(zoom)})),
+    ...city.districts.map(d=>({id:d.id,name:d.name,...d.center,priority:30,fontSize:9/Math.sqrt(zoom)}))
+  ],city.width,city.height,placedLandmarks),[city,placedLandmarks,zoom]);
   const viewportRef=useRef<HTMLDivElement>(null);
   const zoomAt=(x:number,y:number,factor:number)=>{
     const element=viewportRef.current;if(!element)return;
@@ -496,8 +513,9 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
               onKeyDown={keyboardMap}
               onDoubleClick={e=>{if (compact) return; if(!(e.target as Element).closest('[data-interactive="true"]'))zoomAt(e.clientX,e.clientY,1.4);}}
         onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerUp}
+        onPointerMove={e=>{handlePointerMove(e);if(!activePointers.current.size)inspect(e);}}
+        onPointerLeave={()=>hover.current?.setLines([])}
+        onPointerUp={e=>{handlePointerUp(e);inspect(e);}}
         onPointerCancel={handlePointerUp}
               onLostPointerCapture={handlePointerUp}
       >
@@ -549,7 +567,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
             <g>
               {city.contours.map((c, idx) => (
                 <polygon
-                  key={`cnt_${idx}`}
+                  key={`cnt_${idx}`} data-map-info={`Линия рельефа · уровень ${c.elevation.toFixed(1)}`}
                   points={ptsToAttr(c.polygon)}
                   fill={themeId === 'parchment' ? '#E8DEC7' : 'none'}
                   fillOpacity={0.35}
@@ -565,7 +583,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
           <g>
             {city.forestPatches.map((fp, idx) => (
               <polygon
-                key={`forest_${idx}`}
+                key={`forest_${idx}`} data-map-info="Лес / роща"
                 points={ptsToAttr(fp)}
                 fill={themeId === 'blueprint' ? 'rgba(52, 211, 153, 0.14)' : '#B8C9A9'}
                 fillOpacity={0.65}
@@ -582,7 +600,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
                 if (wb.polygon) {
                   return (
                     <polygon
-                      key={wb.id}
+                      key={wb.id} data-map-info={({river:"Река",sea:"Море",lake:"Озеро",canal:"Канал",moat:"Ров"})[wb.kind]}
                       points={ptsToAttr(wb.polygon)}
                       fill={theme.water}
                       stroke={theme.waterStroke}
@@ -592,7 +610,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
                 }
                 if (wb.polyline) {
                   return (
-                    <g key={wb.id}>
+                    <g key={wb.id} data-map-info={({river:"Река",sea:"Море",lake:"Озеро",canal:"Канал",moat:"Ров"})[wb.kind]}>
                       <path
                         d={smoothPath(wb.polyline)}
                         fill="none"
@@ -623,7 +641,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
             <g>
               {city.blocks.map((blk) => (
                 <polygon
-                  key={`zone_${blk.id}`}
+                  key={`zone_${blk.id}`} data-map-info={`${ZONE_NAMES[blk.zone]} · ${city.districts.find(d=>d.id===blk.districtId)?.name??""}`}
                   data-interactive="true"
                   onClick={() => {
                     setSelectedLandmark(null);
@@ -667,7 +685,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
                     : theme.streetMinor;
 
                 return (
-                  <g key={st.id}>
+                  <g key={st.id} data-map-info={st.name??({axial:"Главная улица",arterial:"Магистраль",local:"Улица",alley:"Переулок",sacred_way:"Священный путь",canal:"Канал",aqueduct:"Акведук"})[st.tier]}>
                     {(st.tier === 'axial' || st.tier === 'arterial') && (
                       <path
                         d={smoothPath(st.points)}
@@ -700,7 +718,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
             <g>
               {city.bridges.map((br, idx) => (
                 <g
-                  key={`br_${idx}`}
+                  key={`br_${idx}`} data-map-info="Мост"
                   transform={`translate(${br.pos.x}, ${br.pos.y}) rotate(${(br.angle * 180) / Math.PI})`}
                 >
                   <rect
@@ -727,7 +745,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
                     if (b.isRound) {
                       const { cx, cy, r } = polygonCenterAndRadius(b.polygon);
                       return (
-                        <g key={`b_${blk.id}_${bIdx}`}>
+                        <g key={`b_${blk.id}_${bIdx}`} data-map-info={`${b.isRound?"Круглая хижина":b.isSacred?"Сакральное здание":b.isMonument?"Монумент":"Здание"} · ${ZONE_NAMES[b.zone]} · высота ${b.heightTier}`}>
                           <circle
                             cx={cx}
                             cy={cy}
@@ -743,11 +761,12 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
                       );
                     }
                     return (
-                      <g key={`b_${blk.id}_${bIdx}`}>
+                      <g key={`b_${blk.id}_${bIdx}`} data-map-info={`${b.isRound?"Круглая хижина":b.isSacred?"Сакральное здание":b.isMonument?"Монумент":"Здание"} · ${ZONE_NAMES[b.zone]} · высота ${b.heightTier}`}>
+                        {themeId!=='blueprint'&&<polygon points={ptsToAttr(b.polygon.map(p=>({x:p.x+b.heightTier*.75,y:p.y+b.heightTier*.9})))} fill="#352918" opacity=".20" pointerEvents="none"/>}
                         <polygon
                           points={ptsToAttr(b.polygon)}
                           fill={getBuildingFill(b.zone, themeId)}
-                          fillOpacity={b.heightTier === 4 ? 0.92 : 0.78}
+                          fillOpacity={b.heightTier === 4 ? 0.95 : 0.88}
                           stroke={theme.ink}
                           strokeOpacity={0.45}
                           strokeWidth={b.isMonument ? 1.1 : 0.55}
@@ -766,7 +785,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
                   })}
                   {blk.trees.map((tr, tIdx) => (
                     <circle
-                      key={`tr_${blk.id}_${tIdx}`}
+                      key={`tr_${blk.id}_${tIdx}`} data-map-info="Дерево"
                       cx={tr.x}
                       cy={tr.y}
                       r={3.2}
@@ -784,7 +803,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
             <g>
               {city.sacredAxes.map((ax, i) => (
                 <line
-                  key={`ax_${i}`}
+                  key={`ax_${i}`} data-map-info={ax.label}
                   x1={ax.from.x}
                   y1={ax.from.y}
                   x2={ax.to.x}
@@ -803,7 +822,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
             <g opacity={0.75}>
               {city.elementalOverlay.rings.map((ring, idx) => (
                 <circle
-                  key={`el_ring_${idx}`}
+                  key={`el_ring_${idx}`} data-map-info={`Круг влияния стихии: ${city.elementalOverlay.nameRu}`}
                   cx={ring.center.x}
                   cy={ring.center.y}
                   r={ring.radius}
@@ -818,7 +837,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
                   city.elementalOverlay.visualStyle === 'crystal' && shape.length >= 3;
                 return isClosed ? (
                   <polygon
-                    key={`el_shp_${idx}`}
+                    key={`el_shp_${idx}`} data-map-info={`Проявление стихии: ${city.elementalOverlay.nameRu}`}
                     points={ptsToAttr(shape)}
                     fill={city.elementalOverlay.color}
                     fillOpacity={0.22}
@@ -827,7 +846,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
                   />
                 ) : (
                   <polyline
-                    key={`el_shp_${idx}`}
+                    key={`el_shp_${idx}`} data-map-info={`Проявление стихии: ${city.elementalOverlay.nameRu}`}
                     points={ptsToAttr(shape)}
                     fill="none"
                     stroke={city.elementalOverlay.color}
@@ -847,7 +866,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
           {layers.underground && city.undergroundPaths.length > 0 && (
             <g>
               {city.undergroundPaths.map((path, idx) => (
-                <g key={`ug_${idx}`}>
+                <g key={`ug_${idx}`} data-map-info="Подземный ход / катакомбы">
                   <polyline
                     points={ptsToAttr(path)}
                     fill="none"
@@ -876,7 +895,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
           {layers.walls && (
             <g>
               {city.walls.map((w, idx) => (
-                <g key={`wall_${idx}`}>
+                <g key={`wall_${idx}`} data-map-info="Укрепление">
                   <polygon
                     points={ptsToAttr(w.points)}
                     fill="none"
@@ -895,7 +914,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
                   />
                   {w.towers.map((t, tIdx) => (
                     <circle
-                      key={`tw_${idx}_${tIdx}`}
+                      key={`tw_${idx}_${tIdx}`} data-map-info="Оборонительная башня"
                       cx={t.x}
                       cy={t.y}
                       r={w.style === 'inner_keep' ? 3.5 : w.style === 'palisade' ? 2.8 : 4.8}
@@ -906,7 +925,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
                   ))}
                   {w.bastions.map((b, bIdx) => (
                     <circle
-                      key={`bs_${idx}_${bIdx}`}
+                      key={`bs_${idx}_${bIdx}`} data-map-info="Бастион"
                       cx={b.x}
                       cy={b.y}
                       r={3.5}
@@ -915,7 +934,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
                   ))}
                   {w.gates.map((g, gIdx) => (
                     <g
-                      key={`gt_${idx}_${gIdx}`}
+                      key={`gt_${idx}_${gIdx}`} data-map-info={`Ворота: ${g.name}`}
                       transform={`translate(${g.pos.x}, ${g.pos.y}) rotate(${(g.angle * 180) / Math.PI})`}
                     >
                       <rect
@@ -938,6 +957,8 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
           <g>
             {city.landmarks.map((lm) => {
               const isSelected = selectedLandmark?.id === lm.id;
+              const placed=landmarkPositions.get(lm.id)!;
+              const dx=placed.x-lm.pos.x,dy=placed.y-lm.pos.y;
               const ringColor =
                 lm.category === 'causal'
                   ? '#DC2626'
@@ -951,6 +972,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
               return (
                 <g
                   key={lm.id}
+                  data-map-info={`Достопримечательность: ${lm.name}`}
                   data-interactive="true"
                   onClick={() => {
                     setSelectedZoneInfo(null);
@@ -958,47 +980,17 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
                   }}
                   className="cursor-pointer"
                 >
-                  <circle
-                    cx={lm.pos.x}
-                    cy={lm.pos.y}
-                    r={lm.radius + (isSelected ? 6 : 2)}
-                    fill={ringColor}
-                    fillOpacity={isSelected ? 0.28 : 0.14}
-                    stroke={ringColor}
-                    strokeWidth={isSelected ? 2 : 1.1}
-                  />
-                  <LandmarkGlyph lm={lm} ink={theme.ink} bg={theme.bg} accent={ringColor} />
-
-                  {layers.labels && !compact && (
-                    <g transform={`translate(${lm.pos.x}, ${lm.pos.y + lm.radius + 12})`}>
-                      <rect
-                        x={-lm.name.length * 3.1 - 6}
-                        y="-8"
-                        width={lm.name.length * 6.2 + 12}
-                        height="14"
-                        rx="3"
-                        fill={theme.labelBg}
-                        stroke={theme.ink}
-                        strokeOpacity={0.18}
-                        strokeWidth="0.6"
-                      />
-                      <text
-                        textAnchor="middle"
-                        y="2"
-                        fontSize="8.8"
-                        fontWeight="600"
-                        fill={theme.ink}
-                        style={{ fontFamily: 'Plus Jakarta Sans, sans-serif' }}
-                      >
-                        {lm.name}
-                      </text>
-                    </g>
-                  )}
+                  {(dx||dy)?<line x1={lm.pos.x} y1={lm.pos.y} x2={placed.x} y2={placed.y} stroke={theme.ink} strokeOpacity=".6" strokeWidth=".8"/>:null}
+                  <g transform={`translate(${dx},${dy})`}>
+                    <circle cx={lm.pos.x} cy={lm.pos.y} r={isSelected?13:11} fill={theme.labelBg} fillOpacity=".85" stroke={ringColor} strokeWidth={isSelected?2:1}/>
+                    <LandmarkGlyph lm={lm} ink={theme.ink} bg={theme.bg} accent={ringColor}/>
+                  </g>
                 </g>
               );
             })}
           </g>
 
+          {layers.labels&&!compact&&<MapLabels labels={labels} ink={theme.ink} halo={theme.labelBg} info={id=>city.landmarks.find(l=>l.id===id)?.name??city.districts.find(d=>d.id===id)?.name} onClick={id=>{const lm=city.landmarks.find(l=>l.id===id);if(lm){setSelectedZoneInfo(null);setSelectedLandmark(lm);}else{const dist=city.districts.find(d=>d.id===id);if(dist){setSelectedLandmark(null);setSelectedZoneInfo({zone:dist.zone,x:dist.center.x,y:dist.center.y});}}}}/>}
           {/* 12. Ornate Fantasy Map Border Frame & Compass Rose */}
           <rect
             x="10"
@@ -1077,6 +1069,7 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
         </svg>
 
         {/* Zoom Controls (Bottom Right, touch-friendly >=44px on mobile) */}
+        <MapInspector ref={hover}/>
         {!compact && (
           <div className="absolute bottom-3 right-3 flex items-center gap-1 p-1 bg-[#FAF6EC]/95 border border-[#CBB68B] rounded-lg shadow-sm z-20">
             <button

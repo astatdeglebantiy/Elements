@@ -265,6 +265,8 @@ export const HeraldryEmblem: React.FC<HeraldryEmblemProps> = ({
         <g clipPath={`url(#${clipId})`}>
           <g transform="translate(10, 6) scale(1.14, 0.76)">
             {renderPattern()}
+          </g>
+          <g transform="translate(29, 6) scale(.76)">
             <ChargeGlyph charge={spec.charge} color={spec.chargeColor} />
           </g>
         </g>

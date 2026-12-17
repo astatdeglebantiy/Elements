@@ -12,6 +12,7 @@ export interface MapArea {
 export interface MapGeometry {
   land: MapArea;
   shallows: MapArea;
+  relief:{area:MapArea;kind:'shadow'|'light'|'highland';opacity:number}[];
   biomes: {id:WorldBiomeId;area:MapArea}[];
   regions: {id:number;area:MapArea}[];
 }
@@ -42,6 +43,20 @@ export function buildMapGeometry(world:WorldMapData):MapGeometry{
   const values=Array.from({length:cols*rows},(_,i)=>field((i%cols+0.5)/cols,(Math.floor(i/cols)+0.5)/rows).elevation);
   const land=areaFor(values,cols,rows,world.width,world.height,SEA_LEVEL,1);
   const shallows=areaFor(values,cols,rows,world.width,world.height,0.29,1);
+  // Northwest illumination over the continuous height field. Vector bands keep
+  // relief inexpensive and exportable without embedding a raster texture.
+  const illumination=values.map((v,i)=>{
+    const x=i%cols,y=Math.floor(i/cols);
+    const dx=values[y*cols+Math.min(cols-1,x+1)]-values[y*cols+Math.max(0,x-1)];
+    const dy=values[Math.min(rows-1,y+1)*cols+x]-values[Math.max(0,y-1)*cols+x];
+    return v>=SEA_LEVEL?dx+dy:0;
+  });
+  const relief:MapGeometry['relief']=[
+    {area:areaFor(values,cols,rows,world.width,world.height,.60,1),kind:'highland',opacity:.10},
+    {area:areaFor(illumination.map(v=>-v),cols,rows,world.width,world.height,.009,1),kind:'shadow',opacity:.13},
+    {area:areaFor(illumination.map(v=>-v),cols,rows,world.width,world.height,.020,1),kind:'shadow',opacity:.13},
+    {area:areaFor(illumination,cols,rows,world.width,world.height,.010,1),kind:'light',opacity:.16}
+  ];
   // Nearest simulation samples define categorical zones. Their masks are blurred
   // before contour extraction so borders are continuous, not tile-edge polylines.
   const mask=(matches:(i:number)=>boolean)=>{
@@ -60,7 +75,7 @@ export function buildMapGeometry(world:WorldMapData):MapGeometry{
   const biomes=[...new Set(world.cells.filter(c=>c.isLand).map(c=>c.biome))]
     .map(id=>({id,area:mask(i=>world.cells[i].isLand&&world.cells[i].biome===id)}));
   const regions=world.regions.map(region=>({id:region.id,area:mask(i=>world.cells[i].isLand&&world.cells[i].regionId===region.id)}));
-  return {land,shallows,biomes,regions};
+  return {land,shallows,biomes,regions,relief};
 }
 // Convert projected map geometry to lon/lat for the shared orthographic renderer.
 // D3 uses clockwise exterior geographic rings (small polygons).
