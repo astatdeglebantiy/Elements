@@ -115,9 +115,9 @@ export function generateWorldHistory(world: WorldMapData): WorldChronicle {
   }
 
   // Era 1: Continental Sundering + Founding of Capitals & Free Villages
-  const eastCont = world.continents.find((c) => c.id === 'cont_east') || world.continents[1];
+  const eastCont = world.continents.find(c=>c.isolationLevel==='isolated_ocean');
   const sunkenGp = world.greatPlaces.find((g) => g.kind === 'sunken_bridge');
-  events.push({
+  if(eastCont) events.push({
     id: 'hist_sundering',
     year: 310 + Math.floor(rng() * 90),
     eraIndex: 1,
@@ -304,7 +304,7 @@ export function generateWorldHistory(world: WorldMapData): WorldChronicle {
       title: blockedRoute.name,
       category: 'cataclysm',
       elementalId: e3.id,
-      linkedContinentId: 'cont_east',
+      linkedContinentId: world.cities.find(c=>c.id===blockedRoute.toCityId)?.continentId,
       summary: `Мореплаватели попытались соединить разделённые океаном материки. Статус пути: ${blockedRoute.goods}.`,
       causalChain:
         'Лишь дирижабли («Небесные доки») или техномагическая эра способны преодолеть барьер разобщённых континентов.',

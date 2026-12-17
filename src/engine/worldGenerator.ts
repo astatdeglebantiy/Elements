@@ -1,7 +1,6 @@
 import {
   CityConfig,
   CityScaleId,
-  ContinentIsolationLevel,
   EraId,
   IdeologyId,
   Point2D,
@@ -18,7 +17,6 @@ import {
   WorldBiomeId,
   WorldCell,
   WorldCityPin,
-  WorldContinent,
   WorldGreatPlace,
   WorldMapData,
   WorldRegion,
@@ -27,10 +25,11 @@ import {
 import { BIOMES, ELEMENTALS, getElemental } from '../data/elementals';
 import { ERAS, IDEOLOGIES, RACES, RELIGIONS, TRADITIONS } from '../data/doctrines';
 import { GREAT_PLACE_ARCHETYPES, GREAT_PLACE_STATUS_LORE } from '../data/loreCatalog';
-import { generateCityName, mulberry32 } from './nameGenerator';
+import { generateCityName, generateCountryName, mulberry32 } from './nameGenerator';
 import { generateHeraldry } from './heraldry';
 import { computeScienceProfile } from './scienceEngine';
 import { computeCityCausality } from './causalityEngine';
+import { identifyLandmasses } from './geography';
 import { createTerrainField, SEA_LEVEL, fractal } from './terrainField';
 
 const BASE_WORLD_W = 2400;
@@ -42,38 +41,6 @@ function hash2D(ix: number, iy: number, seed: number): number {
   let n = (Math.imul(ix,374761393) + Math.imul(iy,668265263) + Math.imul(seed,1442695041)) | 0;
   n = Math.imul(n ^ (n >>> 13),1274126177);
   return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
-}
-
-function smoothstep(t: number): number {
-  return t * t * (3 - 2 * t);
-}
-
-function valueNoise2D(x: number, y: number, seed: number): number {
-  const ix = Math.floor(x);
-  const iy = Math.floor(y);
-  const fx = smoothstep(x - ix);
-  const fy = smoothstep(y - iy);
-
-  const a = hash2D(ix, iy, seed);
-  const b = hash2D(ix + 1, iy, seed);
-  const c = hash2D(ix, iy + 1, seed);
-  const d = hash2D(ix + 1, iy + 1, seed);
-
-  return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
-}
-
-function fbm(x: number, y: number, seed: number, octaves = 5): number {
-  let val = 0;
-  let amp = 0.5;
-  let freq = 1;
-  let norm = 0;
-  for (let i = 0; i < octaves; i++) {
-    val += valueNoise2D(x * freq, y * freq, seed + i * 101) * amp;
-    norm += amp;
-    amp *= 0.5;
-    freq *= 2.05;
-  }
-  return val / norm;
 }
 
 function shuffleWithRng<T>(arr: readonly T[], rng: () => number): T[] {
@@ -92,23 +59,6 @@ const WORLD_PREFIXES = [
 ];
 const WORLD_SUFFIXES = [
   'гард', 'ория', 'тис', 'ланд', 'дор', 'ария', 'хейм', 'полис', 'мира', 'вель', 'даль', 'он',
-];
-
-const REGION_TEMPLATES = [
-  'Империя ',
-  'Королевство ',
-  'Республика ',
-  'Магический Домен ',
-  'Держава ',
-  'Союз ',
-  'Орден ',
-  'Княжество ',
-  'Ханство ',
-];
-
-const REGION_ROOTS = [
-  'Зари', 'Алых Гор', 'Северных Ветров', 'Златых Врат', 'Древних Сфер',
-  'Изумрудных Долин', 'Пепельного Трона', 'Тихих Вод', 'Кристальной Короны', 'Свободных Морей',
 ];
 
 const REGION_COLORS = [
@@ -136,9 +86,6 @@ export function generateWorld(seed: number, settings: WorldSettings = DEFAULT_WO
   const manifestedElemCount = 20 + Math.floor(rng() * 8); // ~20-27 of 100
   const manifestedElementalIds = allElemShuffled.slice(0, manifestedElemCount).map((e) => e.id);
   const dominantElementalIds = manifestedElementalIds.slice(0, 10);
-  const westElemPool = manifestedElementalIds.slice(0, 7);
-  const eastElemPool = manifestedElementalIds.slice(7, 15);
-  const southElemPool = manifestedElementalIds.slice(14, Math.min(manifestedElemCount, 22));
 
   // Eras: always keep tribal_dawn & bronze_heroic + pick 3..4 from remaining 6 (5-6 of 8 eras)
   const laterEras = shuffleWithRng(
@@ -160,17 +107,11 @@ export function generateWorld(seed: number, settings: WorldSettings = DEFAULT_WO
   const idealCount = 12 + Math.floor(rng() * 3);
   const manifestedIdeologies = shuffleWithRng(IDEOLOGIES, rng).slice(0, idealCount);
   const manifestedIdeologyIds: IdeologyId[] = manifestedIdeologies.map((i) => i.id);
-  const halfId = Math.ceil(manifestedIdeologyIds.length / 2);
-  const westIdeologies = manifestedIdeologyIds.slice(0, halfId);
-  const eastIdeologies = manifestedIdeologyIds.slice(halfId);
 
   // Religions: 10..12 of 18, split cleanly across continents!
   const relCount = 10 + Math.floor(rng() * 3);
   const manifestedReligions = shuffleWithRng(RELIGIONS, rng).slice(0, relCount);
   const manifestedReligionIds: ReligionId[] = manifestedReligions.map((r) => r.id);
-  const halfRel = Math.ceil(manifestedReligionIds.length / 2);
-  const westReligions = manifestedReligionIds.slice(0, halfRel);
-  const eastReligions = manifestedReligionIds.slice(halfRel);
 
   // Traditions: 12..15 of 20
   const tradCount = 12 + Math.floor(rng() * 4);
@@ -182,81 +123,6 @@ export function generateWorld(seed: number, settings: WorldSettings = DEFAULT_WO
   const gpArchetypeCount = Math.min(GREAT_PLACE_ARCHETYPES.length, 7 + Math.floor(rng() * 3) + settings.size - 1);
   const selectedGpArchetypes = shuffleWithRng(GREAT_PLACE_ARCHETYPES, rng).slice(0, gpArchetypeCount);
 
-  // Determine how the continents became separated (from dawn vs cataclysmic sundering!)
-  const sunderedLate = rng() > 0.38;
-  const sunderingNote = settings.landform === 'archipelago' ? 'Цепи островов разделены морями; мореходство и локальная культура определяют их развитие.' : settings.landform === 'remote' ? 'Редкие далеко разнесённые материки отделены широким океаном.' : settings.landform === 'pangaea' ? 'Единый материк объединяет несколько историко-культурных областей; сухопутные связи способствуют обмену.' : sunderedLate
-    ? 'Некогда западный и восточный материки были соединены Великим Перешейком, по которому расселились древние народы. Во II эпоху океанский пролом расколол сушу, породив две несхожие цивилизации.'
-    : 'С самого Сотворения материки были разделены Бездонным Проливом. Различные стихии и изоляция породили на них совершенно разные науки, веры и общественные уклады.';
-
-  const continents: WorldContinent[] = [
-    {
-      id: 'cont_west',
-      name: 'Западный Материк (Старый Свет)',
-      label: 'Старый Свет',
-      isolationLevel: 'connected',
-      separationEra: sunderedLate ? 'До II эпохи соединялся с Востоком' : 'Изначальный континент',
-      separationCause: sunderedLate
-        ? 'Собран вокруг древних лей-узлов, после Потопа остался оплотом плотных империй и цехов.'
-        : 'Единое ядро материка обеспечило быстрый обмен ремёслами и религиями.',
-      culturalDivergence: 'Склонность к крупным державам, каменным крепостям, гильдиям и торговым лигам.',
-      center: { x: WORLD_W * 0.28, y: WORLD_H * 0.45 },
-      color: '#B45309',
-      dominantElementalIds: westElemPool,
-    },
-    {
-      id: 'cont_east',
-      name: 'Заокеанье (Восточный Континент)',
-      label: 'Заокеанье',
-      isolationLevel: 'isolated_ocean',
-      separationEra: sunderedLate ? 'Откололся во II эпоху (Великий Потоп)' : 'Отрезан океаном с начала времён',
-      separationCause: sunderedLate
-        ? 'Обрушение Великого Перешейка отрезало восточные общины от западных дорог и академий.'
-        : 'Бездонный океанский пролом и штормовые течения преградили путь старым флотам.',
-      culturalDivergence:
-        'Независимая ветвь науки, мистические или неординарные религии, самобытные города и закрытые дворы.',
-      center: { x: WORLD_W * 0.78, y: WORLD_H * 0.42 },
-      color: '#0369A1',
-      dominantElementalIds: eastElemPool,
-    },
-    {
-      id: 'cont_south',
-      name: 'Южный Архипелаг Туманов',
-      label: 'Южные Острова',
-      isolationLevel: 'strait',
-      separationEra: 'Полуостровной архипелаг проливов',
-      separationCause: 'Цепь проливов и горных гряд защитила местные племена и вольные сёла.',
-      culturalDivergence: 'Высокая доля вольных племён, древних мегалитов и независимых деревень.',
-      center: { x: WORLD_W * 0.52, y: WORLD_H * 0.84 },
-      color: '#15803D',
-      dominantElementalIds: southElemPool.length > 0 ? southElemPool : dominantElementalIds.slice(0, 4),
-    },
-  ];
-
-  if (settings.landform === 'pangaea') {
-    for (const continent of continents) {
-      continent.name = continent.id === 'cont_west' ? 'Запад Пангея' : continent.id === 'cont_east' ? 'Восток Пангея' : 'Юг Пангея';
-      continent.label = continent.name;
-      continent.isolationLevel = 'connected';
-      continent.separationEra = 'Единый материк';
-      continent.separationCause = 'Границы культурных областей, а не океанов.';
-      continent.culturalDivergence = 'Различия сформированы местной историей и стихиями.';
-    }
-  }
-
-  if(settings.landform==='archipelago'||settings.landform==='remote'){
-    for(const continent of continents){
-      const direction=continent.id==='cont_west'?'Западные':continent.id==='cont_east'?'Восточные':'Южные';
-      continent.name=direction+(settings.landform==='archipelago'?' острова':' земли');
-      continent.label=continent.name;
-      continent.isolationLevel=settings.landform==='archipelago'?'strait':'isolated_ocean';
-      continent.separationEra='Изначальная география';
-      continent.separationCause=settings.landform==='archipelago'?'Морские проливы между островными цепями.':'Широкие океанические пространства.';
-    }
-  }
-  const continentNames=['Астэрра','Вальмир','Кейран','Орисса','Таласса','Нивар','Соларин','Эйдель','Морава','Арден','Иллион','Веспера','Намар','Сильван','Каледон','Искар','Рован','Эридан','Люмен','Теронис','Альвера','Дракен'];
-  const geographicRng=mulberry32(seed^0x7c4ea1);
-  const chosenNames=shuffleWithRng(continentNames,geographicRng);
-  continents.forEach((c,i)=>{c.name=chosenNames[i];c.label=c.name;});
   const dx = WORLD_W / WORLD_COLS;
   const dy = WORLD_H / WORLD_ROWS;
 
@@ -287,12 +153,12 @@ export function generateWorld(seed: number, settings: WorldSettings = DEFAULT_WO
       const nx = cx / WORLD_W;
       const ny = cy / WORLD_H;
 
-      const {elevation,zone}=terrainField(nx,ny);
+      const {elevation}=terrainField(nx,ny);
       const moisture = Math.max(0,Math.min(1,0.5+(fractal(nx*5+7,ny*4+3,seed+777,4)-0.5)*1.8));
       const latTemp=1-Math.abs(ny-0.5)*2;
       const temperature=Math.max(0,Math.min(1,latTemp*0.88+0.08-Math.max(0,elevation-0.46)*0.95+(fractal(nx*5,ny*4,seed+300,3)-0.5)*0.10));
       const isLand=elevation>=SEA_LEVEL;
-      const continentId=isLand?zone:null;
+      const continentId=null;
 
       rawCells.push({
         id: cellId++,
@@ -307,6 +173,22 @@ export function generateWorld(seed: number, settings: WorldSettings = DEFAULT_WO
         continentId,
         isLand,
       });
+    }
+  }
+
+  const continents=identifyLandmasses(rawCells,WORLD_COLS,WORLD_ROWS,seed,manifestedElementalIds);
+  const mainCount=continents.filter(c=>c.kind==='continent').length;
+  const sunderingNote=`Рельеф образовал ${mainCount} крупных массивов суши и ${continents.length-mainCount} островов. Моря, проливы и сухопутные связи определяют развитие культур.`;
+  const landmassById=new Map(continents.map(c=>[c.id,c]));
+  const cultureIndex=(id:string)=>continents.findIndex(c=>c.id===id);
+  const localPool=<T,>(pool:T[],id:string)=>Array.from({length:Math.min(pool.length,Math.max(3,Math.ceil(pool.length*.6)))},(_,i)=>pool[(i+Math.max(0,cultureIndex(id))*3)%pool.length]);
+  const coastalDistance=new Int16Array(rawCells.length).fill(-1), coastQueue:number[]=[];
+  for(const c of rawCells)if(!c.isLand){coastalDistance[c.id]=0;coastQueue.push(c.id);}
+  for(let i=0;i<coastQueue.length;i++){
+    const j=coastQueue[i],x=j%WORLD_COLS,y=Math.floor(j/WORLD_COLS);
+    if(coastalDistance[j]>=3)continue;
+    for(const n of [x?j-1:-1,x+1<WORLD_COLS?j+1:-1,y?j-WORLD_COLS:-1,y+1<WORLD_ROWS?j+WORLD_COLS:-1]){
+      if(n>=0&&coastalDistance[n]===-1){coastalDistance[n]=coastalDistance[j]+1;coastQueue.push(n);}
     }
   }
 
@@ -329,12 +211,7 @@ export function generateWorld(seed: number, settings: WorldSettings = DEFAULT_WO
         break;
       }
     }
-    const pool =
-      bestCell.continentId === 'cont_east'
-        ? eastElemPool
-        : bestCell.continentId === 'cont_south' && southElemPool.length > 0
-        ? southElemPool
-        : westElemPool;
+    const pool=landmassById.get(bestCell.continentId!)?.dominantElementalIds??manifestedElementalIds;
     const elemId = pool[i % pool.length];
     const elem = getElemental(elemId);
     elementalNodes.push({
@@ -370,14 +247,18 @@ export function generateWorld(seed: number, settings: WorldSettings = DEFAULT_WO
     else if(t<0.44)cell.biome=m<0.30?'cold_desert':m<0.43?'steppe':m>.80?'boreal_bog':'boreal_taiga';
     else if(t<0.72)cell.biome=m<0.24?'cold_desert':m<0.36?'steppe':m<0.41?'chaparral':m<0.45?'mediterranean':m<0.56?'temperate_grassland':m<0.75?'temperate_forest':'temperate_rainforest';
     else cell.biome=m<0.16?'dunes':m<0.29?'hot_desert':m<0.48?'savanna':m<0.66?'tropical_dry_forest':'tropical_rainforest';
-    if(e<0.45&&m>0.72&&t>0.35)cell.biome='salt_marsh';
-    else if(e<0.47&&m>0.74&&t>0.35)cell.biome='wetland';
-    else if(e<0.44&&m<0.40)cell.biome='rocky_coast';
+    // A climate-aware coastal belt follows the actual water, not inland elevation alone.
+    const coastal=coastalDistance[cell.id];
+    if(coastal>0&&coastal<=2&&e<SEA_LEVEL+.10&&t>.24){
+      if(m>.77&&t>.35)cell.biome='salt_marsh';
+      else if(coastal===1&&e>SEA_LEVEL+.07&&m<.40)cell.biome='rocky_coast';
+      else cell.biome='coastal_lowland';
+    }else if(e<.49&&m>.74&&t>.35)cell.biome='wetland';
   }
 
   // Elemental land sources exist before societies and resist outside settlement.
   for(const node of uniqueNodes){
-    const zone=terrainField(node.pos.x/WORLD_W,node.pos.y/WORLD_H).zone;
+    const zone=rawCells.find(c=>c.x===node.pos.x&&c.y===node.pos.y)?.continentId;
     const radius=75+node.intensity*45;
     for(const cell of rawCells){
       if(cell.isLand&&cell.continentId===zone&&Math.hypot(cell.x-node.pos.x,cell.y-node.pos.y)<radius*(0.75+fractal(cell.x/90,cell.y/90,seed+19,2)*0.5)){
@@ -385,10 +266,6 @@ export function generateWorld(seed: number, settings: WorldSettings = DEFAULT_WO
         cell.elementalSourceId=node.id;
       }
     }
-  }
-  for(const continent of continents){
-    const land=rawCells.filter(c=>c.isLand&&c.continentId===continent.id);
-    if(land.length)continent.center={x:land.reduce((n,c)=>n+c.x,0)/land.length,y:land.reduce((n,c)=>n+c.y,0)/land.length};
   }
   // Generate 16 Rivers
   const rivers: Point2D[][] = [];
@@ -433,9 +310,7 @@ export function generateWorld(seed: number, settings: WorldSettings = DEFAULT_WO
   // Track counters so manifested concepts get well-distributed coverage across cities!
   let raceRoll = 0;
   let idWestRoll = 0;
-  let idEastRoll = 0;
   let relWestRoll = 0;
-  let relEastRoll = 0;
   let tradRoll = 0;
   let elemRoll = 0;
   let eraRoll = 0;
@@ -469,17 +344,10 @@ export function generateWorld(seed: number, settings: WorldSettings = DEFAULT_WO
     const secondaryRace =
       rng() > 0.52 && secCandidates.length > 0 ? pick(secCandidates) : undefined;
 
-    const pickIdeologyForCont = (): IdeologyId => {
-      if (continent.id === 'cont_east') return eastIdeologies[idEastRoll++ % eastIdeologies.length];
-      if (continent.id === 'cont_west') return westIdeologies[idWestRoll++ % westIdeologies.length];
-      return manifestedIdeologyIds[(idWestRoll + idEastRoll++) % manifestedIdeologyIds.length];
-    };
-
-    const pickReligionForCont = (): ReligionId => {
-      if (continent.id === 'cont_east') return eastReligions[relEastRoll++ % eastReligions.length];
-      if (continent.id === 'cont_west') return westReligions[relWestRoll++ % westReligions.length];
-      return manifestedReligionIds[(relWestRoll + relEastRoll++) % manifestedReligionIds.length];
-    };
+    const localIdeologies=localPool(manifestedIdeologyIds,continent.id);
+    const localReligions=localPool(manifestedReligionIds,continent.id);
+    const pickIdeologyForCont=()=>localIdeologies[idWestRoll++%localIdeologies.length];
+    const pickReligionForCont=()=>localReligions[relWestRoll++%localReligions.length];
 
     const tribeIdeologies = manifestedIdeologyIds.filter((i) =>
       i === 'tribal_council' || i === 'nomadic_horde' || i === 'ecocracy' || i === 'communal'
@@ -621,25 +489,15 @@ export function generateWorld(seed: number, settings: WorldSettings = DEFAULT_WO
   const regions: WorldRegion[] = [];
   const cities: WorldCityPin[] = [];
 
-  const westLand = finalLand.filter((c) => c.continentId === 'cont_west');
-  const eastLand = finalLand.filter((c) => c.continentId === 'cont_east');
-  const southLand = finalLand.filter((c) => c.continentId === 'cont_south');
-
-  const polityPlacements: { pool: WorldCell[]; isCityState: boolean; contId: string }[] = [
-    { pool: westLand, isCityState: false, contId: 'cont_west' },
-    { pool: westLand, isCityState: false, contId: 'cont_west' },
-    { pool: westLand, isCityState: false, contId: 'cont_west' },
-    { pool: westLand, isCityState: true, contId: 'cont_west' },
-    { pool: eastLand, isCityState: false, contId: 'cont_east' },
-    { pool: eastLand, isCityState: false, contId: 'cont_east' },
-    { pool: eastLand, isCityState: true, contId: 'cont_east' },
-    { pool: eastLand, isCityState: true, contId: 'cont_east' },
-    { pool: southLand.length > 10 ? southLand : finalLand, isCityState: true, contId: 'cont_south' },
-  ];
-
-  for (let i=0;i<Math.round(5*(settings.size-1));i++) {
-    const pool=[westLand,eastLand,southLand][i%3];
-    polityPlacements.push({pool,isCityState:i%3===2,contId:continents[i%3].id});
+  const populated=continents.map(c=>({pool:finalLand.filter(cell=>cell.continentId===c.id),contId:c.id})).filter(p=>p.pool.length>=6);
+  const polityPlacements:{pool:WorldCell[];isCityState:boolean;contId:string}[]=[];
+  const target=9+Math.round(5*(settings.size-1));
+  const assigned=new Map<string,number>();
+  for(let i=0;i<target&&populated.length;i++){
+    // Allocate seats proportional to habitable land, with diminishing returns.
+    const slot=[...populated].sort((a,b)=>b.pool.length/(1+(assigned.get(b.contId)??0)*1.4)-a.pool.length/(1+(assigned.get(a.contId)??0)*1.4))[0];
+    assigned.set(slot.contId,(assigned.get(slot.contId)??0)+1);
+    polityPlacements.push({...slot,isCityState:slot.pool.length<35||rng()<.18});
   }
 
   const stateEraCandidates = manifestedEraIds.filter((e) => e !== 'tribal_dawn');
@@ -659,14 +517,9 @@ export function generateWorld(seed: number, settings: WorldSettings = DEFAULT_WO
     }
 
     const contId = capCell.continentId || slot.contId;
-    const isEast = contId === 'cont_east';
-    const race = manifestedRaces[raceRoll++ % manifestedRaces.length];
-    const ideology = isEast
-      ? eastIdeologies[idEastRoll++ % eastIdeologies.length]
-      : westIdeologies[idWestRoll++ % westIdeologies.length];
-    const religion = isEast
-      ? eastReligions[relEastRoll++ % eastReligions.length]
-      : westReligions[relWestRoll++ % westReligions.length];
+    const race=manifestedRaces[raceRoll++%manifestedRaces.length];
+    const ideologies=localPool(manifestedIdeologyIds,contId),religions=localPool(manifestedReligionIds,contId);
+    const ideology=pick(ideologies),religion=pick(religions);
     const contElems = (continents.find((c) => c.id === contId) || continents[0]).dominantElementalIds;
     const elemId = contElems[elemRoll++ % contElems.length] || manifestedElementalIds[0];
     const eraId =
@@ -674,9 +527,7 @@ export function generateWorld(seed: number, settings: WorldSettings = DEFAULT_WO
         ? stateEraCandidates[i % stateEraCandidates.length]
         : 'bronze_heroic';
 
-    const regName = slot.isCityState
-      ? `Вольный полис ${REGION_ROOTS[i % REGION_ROOTS.length]}`
-      : `${REGION_TEMPLATES[i % REGION_TEMPLATES.length]}${REGION_ROOTS[i % REGION_ROOTS.length]}`;
+    const regName=generateCountryName(seed+i*97,generateCityName(seed*17+(i+1)*313+29,ideology,religion,BIOMES[capCell.biome].cityTerrain,slot.isCityState?'city_state':'state'),ideology,slot.isCityState);
 
     const heraldry = generateHeraldry(
       seed + i * 97,
@@ -712,6 +563,9 @@ export function generateWorld(seed: number, settings: WorldSettings = DEFAULT_WO
         i + 1
       )
     );
+    const capital=cities[cities.length-1];
+    region.name=generateCountryName(seed+i*97,capital.name,ideology,slot.isCityState);
+    capital.regionName=region.name;
   });
 
   // Assign land cells to closest region ON THE SAME CONTINENT!
@@ -763,7 +617,7 @@ export function generateWorld(seed: number, settings: WorldSettings = DEFAULT_WO
         break;
       }
     }
-    cities.push(buildSettlement(`wvillage_${v}`, vCell, 'village', null, false, 70 + v));
+    cities.push(buildSettlement(`wvillage_${v}`, vCell, 'village', regions.find(r=>r.id===vCell.regionId)??null, false, 70 + v));
   }
 
   // 4. Independent Tribes (regionId: null)
@@ -852,7 +706,7 @@ export function generateWorld(seed: number, settings: WorldSettings = DEFAULT_WO
       lostYear,
       builderRaceId: race.id,
       elementalId: elemId,
-      continentId: pCell?.continentId || 'cont_west',
+      continentId: pCell?.continentId || continents[0].id,
       description: arch.canonicalLore,
       historyNote:
         status === 'lost'
@@ -926,65 +780,12 @@ export function generateWorld(seed: number, settings: WorldSettings = DEFAULT_WO
 
   // 7. Trade Routes
   const tradeRoutes: WorldTradeRoute[] = [];
-  const westCities = cities.filter((c) => c.continentId === 'cont_west' && c.polityType !== 'tribe');
-  const eastCities = cities.filter((c) => c.continentId === 'cont_east' && c.polityType !== 'tribe');
-  const goodsList = [
-    'кристаллы стихий и шёлк',
-    'руда, сталь и алхимия',
-    'зерно, мёд и меха',
-    'свитки, пряности и стекло',
-  ];
-
-  for (let i = 0; i < Math.min(4, westCities.length - 1); i++) {
-    const a = westCities[i];
-    const b = westCities[(i + 1) % westCities.length];
-    tradeRoutes.push({
-      id: `tr_w_${i}`,
-      name: `Западный тракт: ${a.name} — ${b.name}`,
-      fromCityId: a.id,
-      toCityId: b.id,
-      isMaritime: a.terrain === 'coastal_bay' || b.terrain === 'coastal_bay',
-      blockedByIsolation: false,
-      goods: goodsList[i % goodsList.length],
-      color: '#B45309',
-    });
-  }
-  for (let i = 0; i < Math.min(3, eastCities.length - 1); i++) {
-    const a = eastCities[i];
-    const b = eastCities[(i + 1) % eastCities.length];
-    tradeRoutes.push({
-      id: `tr_e_${i}`,
-      name: `Восточный путь: ${a.name} — ${b.name}`,
-      fromCityId: a.id,
-      toCityId: b.id,
-      isMaritime: true,
-      blockedByIsolation: false,
-      goods: goodsList[(i + 1) % goodsList.length],
-      color: '#0284C7',
-    });
-  }
-  if (westCities[0] && eastCities[0]) {
-    const bridged =
-      westCities[0].traditions.includes('sky_docks') ||
-      eastCities[0].traditions.includes('sky_docks') ||
-      westCities[0].traditions.includes('portal_arches') ||
-      eastCities[0].traditions.includes('portal_arches') ||
-      westCities[0].eraId === 'astral_technomagic' ||
-      eastCities[0].eraId === 'astral_technomagic' ||
-      westCities[0].eraId === 'cosmic_mythic' ||
-      eastCities[0].eraId === 'cosmic_mythic';
-    tradeRoutes.push({
-      id: 'tr_transoceanic',
-      name: bridged
-        ? `Небесный или портальный мост: ${westCities[0].name} — ${eastCities[0].name}`
-        : `Разорванный путь Раскола: ${westCities[0].name} ✕ ${eastCities[0].name}`,
-      fromCityId: westCities[0].id,
-      toCityId: eastCities[0].id,
-      isMaritime: true,
-      blockedByIsolation: !bridged,
-      goods: bridged ? 'редкие артефакты Заокеанья' : 'торговля прервана океанской изоляцией',
-      color: bridged ? '#0F766E' : '#991B1B',
-    });
+  const goodsList=['кристаллы стихий и шёлк','руда, сталь и алхимия','зерно, мёд и меха','свитки, пряности и стекло'];
+  const trading=cities.filter(c=>c.polityType!=='tribe');
+  for(const a of trading){
+    const b=trading.filter(c=>c.id!==a.id).sort((c,d)=>Math.hypot(c.pos.x-a.pos.x,c.pos.y-a.pos.y)-Math.hypot(d.pos.x-a.pos.x,d.pos.y-a.pos.y))[0];
+    if(!b||tradeRoutes.some(r=>r.fromCityId===b.id&&r.toCityId===a.id))continue;
+    tradeRoutes.push({id:`tr_${a.id}`,name:`Торговый путь: ${a.name} — ${b.name}`,fromCityId:a.id,toCityId:b.id,isMaritime:a.continentId!==b.continentId,blockedByIsolation:false,goods:pick(goodsList),color:'#B45309'});
   }
 
   // Exact manifested sets reflecting both selected pools & actual world emergence

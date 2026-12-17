@@ -192,3 +192,24 @@ export function generateChronicle(config: CityConfig): {
     spatialNotes,
   };
 }
+
+// Political form reflects institutions, not the fact of independence.
+export function generateCountryName(seed:number,settlement:string,ideology:IdeologyId,cityState=false):string{
+ const forms:Partial<Record<IdeologyId,string[]>>={
+  imperial:['Империя','Держава','Доминат'],feudal:['Королевство','Княжество','Герцогство'],
+  communal:['Республика','Содружество','Союз общин'],mercantile:['Торговая лига','Республика','Конфедерация'],
+  technocratic:['Директорат','Технократия','Содружество'],anarchic:['Союз общин','Вольная земля','Федерация'],
+  magocracy:['Магический домен','Арканат','Магистрат'],stratocracy:['Военная республика','Протекторат','Держава'],
+  theocracy:['Теократия','Священное царство','Орден'],tribal_council:['Союз родов','Вече','Конфедерация'],
+  plutocracy:['Олигархия','Республика','Торговый дом'],alchemical_guild:['Коллегия','Союз гильдий','Директорат'],
+  hermetic:['Орден','Домен','Княжество'],necrocracy:['Царство','Домен','Династия'],nomadic_horde:['Ханство','Улус','Орда'],
+  guild_republic:['Цеховая республика','Лига','Федерация'],hive_collectivism:['Коллектив','Союз','Содружество'],
+  shadow_syndicate:['Синдикат','Домен','Совет'],chronocracy:['Директорат','Домен','Хронат'],
+  ecocracy:['Союз рощ','Содружество','Конфедерация'],federalism:['Федерация','Союз','Конфедерация'],
+  meritocracy:['Республика','Директорат','Содружество'],lotocracy:['Республика','Совет','Вече'],
+  pastoralism:['Союз родов','Улус','Конфедерация'],hydrocracy:['Речной союз','Домен','Республика'],archivism:['Коллегия','Архонтат','Республика']
+ };
+ const rng=mulberry32(seed^0x784aa9);
+ const pool=cityState&&rng()<.55?['Полис','Город-государство','Городская республика','Коммуна']:forms[ideology]??['Держава','Республика','Союз'];
+ return rng()<.12?settlement:`${pool[Math.floor(rng()*pool.length)]} «${settlement}»`;
+}

@@ -36,10 +36,13 @@ export interface AnthemData {
   modeName: string;
   bpm: number;
   instrumentLabel: string;
-  melodyMidi: number[]; // 32 eighth-note steps (4 bars of 4/4)
-  harmonyMidi: number[]; // 32 steps counter-melody
-  bassMidi: number[]; // 32 steps bass line
-  chords: AnthemChordStep[]; // 8 half-bar chords (triggered every 4 steps)
+  melodyMidi: number[]; // eighth-note steps
+  harmonyMidi: number[];
+  bassMidi: number[];
+  counterMidi: number[];
+  accentMidi: number[];
+  rhythm: number[];
+  chords: AnthemChordStep[]; // half-bar chords
   stanzas: string[];
 }
 
@@ -146,72 +149,42 @@ export function buildAnthem(config: CityConfig): AnthemData {
   else if (styleId === 'arcane_harp') bpm = 86 + Math.floor(rng() * 14);
   else if (styleId === 'tribal_drums') bpm = 102 + Math.floor(rng() * 16);
 
-  // 32 eighth-note steps (4 full bars of 4/4, Spore-like anthemic A - B - A' - Cadence)
-  const chordProgDegs =
-    modeIdx === 0 || modeIdx === 1
-      ? [0, 4, 5, 3, 0, 3, 4, 0] // I - V - vi - IV - I - IV - V - I
-      : [0, 2, 3, 4, 0, 5, 4, 0]; // i - III - iv - v - i - VI - v - i
-
-  const chords: AnthemChordStep[] = chordProgDegs.map((deg) => {
-    const r = rootMidi - 12 + mode.intervals[deg % mode.intervals.length];
-    const third = rootMidi - 12 + mode.intervals[(deg + 2) % mode.intervals.length];
-    const fifth = rootMidi - 12 + mode.intervals[(deg + 4) % mode.intervals.length];
-    return {
-      rootMidi: r,
-      notesMidi: [r, third, fifth, r + 12],
-    };
+  // Original, seeded eight- or twelve-bar compositions: a motif, answer,
+  // contrasting development, then a varied return and cadence.
+  const scale=mode.intervals.slice(0,modeIdx===4?5:7);
+  const n=scale.length;
+  const note=(degree:number)=>rootMidi+scale[((degree%n)+n)%n]+12*Math.floor(degree/n);
+  const choose=<T,>(arr:T[])=>arr[Math.floor(rng()*arr.length)];
+  const progressions=n===5?[[0,2,3,1],[0,1,4,2],[0,3,2,4]]:[[0,4,5,3],[0,3,1,4],[0,5,2,4],[0,2,3,4],[0,3,6,0],[0,4,1,5]];
+  const a=[...choose(progressions)],b=[...choose(progressions)];
+  const long=rng()<.45;
+  const chordProgDegs=[...a,...a.slice(0,3),n-1,...b,...(long?[...b,...a]:[]),...a.slice(0,2),n===5?3:4,0];
+  const chords:AnthemChordStep[]=chordProgDegs.map((deg,i)=>{
+    const chord=[note(deg)-12,note(deg+2)-12,note(deg+4)-12,note(deg)];
+    if(i%4===2)chord[1]+=12;
+    return {rootMidi:chord[0],notesMidi:chord};
   });
-
-  // Build expressive 32-step melody with tied long notes (-2 = sustain previous) & rests (-1)
-  const melodyMidi: number[] = [];
-  const harmonyMidi: number[] = [];
-  const bassMidi: number[] = [];
-
-  for (let i = 0; i < 32; i++) {
-    const chord = chords[Math.floor(i / 4)];
-    const beatInBar = i % 8;
-    const isDownbeat = beatInBar === 0 || beatInBar === 4;
-
-    // Bass pattern: steady majestic octave/fifth pulse
-    if (beatInBar === 0) bassMidi.push(chord.rootMidi - 12);
-    else if (beatInBar === 4) bassMidi.push(chord.rootMidi - 5);
-    else if (styleId === 'clockwork_orchestra' && beatInBar % 2 === 0) bassMidi.push(chord.rootMidi);
-    else bassMidi.push(-1);
-
-    // Melody: anthemic phrases rather than frantic 8-bit arpeggios
-    if (i === 30 || i === 31) {
-      // Grand closing tonic resolution hold
-      melodyMidi.push(i === 30 ? rootMidi + 12 : -2);
-      harmonyMidi.push(i === 30 ? rootMidi + mode.intervals[2] : -2);
-      continue;
-    }
-
-    if (beatInBar === 7 && rng() > 0.4) {
-      melodyMidi.push(-1); // Breath at end of bar
-      harmonyMidi.push(-1);
-      continue;
-    }
-
-    if (isDownbeat) {
-      const pickDeg = (chordProgDegs[Math.floor(i / 4)] + (beatInBar === 4 ? 2 : 0)) % mode.intervals.length;
-      const m = rootMidi + mode.intervals[pickDeg];
-      const h = rootMidi + mode.intervals[(pickDeg + 2) % mode.intervals.length];
-      melodyMidi.push(m);
-      harmonyMidi.push(h);
-    } else if (beatInBar % 2 === 1 && styleId !== 'clockwork_orchestra' && rng() > 0.35) {
-      // Sustain previous note for lyrical phrasing!
-      melodyMidi.push(-2);
-      harmonyMidi.push(-2);
-    } else {
-      const baseDeg = chordProgDegs[Math.floor(i / 4)];
-      const stepOffset = Math.floor(rng() * 4);
-      const deg = (baseDeg + stepOffset) % 7;
-      const oct = i >= 16 && i < 24 && rng() > 0.55 ? 12 : 0;
-      melodyMidi.push(rootMidi + mode.intervals[deg] + oct);
-      harmonyMidi.push(rootMidi + mode.intervals[(deg + 2) % 7]);
-    }
+  const length=chords.length*4;
+  const melodyMidi:number[]=[],harmonyMidi:number[]=[],bassMidi:number[]=[],counterMidi:number[]=[],accentMidi:number[]=[],rhythm:number[]=[];
+  const motif=choose([[0,-2,2,1,4,-2,2,-1],[2,1,0,-2,1,2,4,-2],[0,1,2,-2,4,3,2,-1],[0,-2,-2,1,2,-2,4,2],[4,2,0,1,2,-2,1,-1]]);
+  const rhythms=choose([[1,0,0,0,2,0,0,0],[1,0,2,0,1,0,2,2],[1,0,0,2,2,0,1,0],[1,0,0,0,0,0,2,0]]);
+  for(let i=0;i<length;i++){
+    const deg=chordProgDegs[Math.floor(i/4)],bar=i%8,section=Math.floor(i/16),chord=chords[Math.floor(i/4)];
+    const contrast=section>=2&&i<length-16;
+    const raw=motif[bar];
+    const direction=contrast?-1:1;
+    const tone=deg+(bar%4===0?choose([0,2,4]):direction*Math.max(0,raw));
+    const ending=i>=length-4;
+    const melody=ending?(i===length-4?note(0)+12:-2):raw===-1?-1:raw===-2&&i>0&&melodyMidi[i-1]!==-1?-2:note(tone+(contrast?n:0));
+    melodyMidi.push(melody);
+    // Harmony sustained independently, counterpoint answers the lead off the beat.
+    harmonyMidi.push(bar%4===0?note(deg+2):bar%4===1||bar%4===2?-2:-1);
+    const bassPattern=styleId==='clockwork_orchestra'||styleId==='tribal_drums'?[0,2,4,6]:[0,4];
+    bassMidi.push(bassPattern.includes(bar)?(bar%4===0?chord.rootMidi-12:note(deg+4)-24):-1);
+    counterMidi.push(contrast||section%2===1 ? (bar===2||bar===5||bar===7?note(deg+(bar===5?2:4)):-1):bar===6?note(deg+4):-1);
+    accentMidi.push((bar===0&&section%2===1)||(bar===7&&i>=length-16)?note(deg)+24:-1);
+    rhythm.push(ending?0:rhythms[(bar+(contrast?2:0))%8]);
   }
-
   const stanzas = [
     `Воспрянь, ${config.name}, под стягом «${elem.nameRu}»!`,
     `${race.pluralName} хранят завет: ${ideology.shortName} и ${religion.shortName} в веках.`,
@@ -228,6 +201,9 @@ export function buildAnthem(config: CityConfig): AnthemData {
     melodyMidi,
     harmonyMidi,
     bassMidi,
+    counterMidi,
+    accentMidi,
+    rhythm,
     chords,
     stanzas,
   };
@@ -341,7 +317,9 @@ export class AnthemPlayer {
     const tick = () => {
       if (!this.ctx || !this.anthem) return;
       const now = this.ctx.currentTime + 0.02;
-      const idx = this.step % 32;
+      const length=this.anthem.melodyMidi.length;
+      const idx=this.step%length;
+      const alternate=Math.floor(this.step/length)%2===1;
       this.onStepCb?.(idx);
 
       // 1. Lush Choir/String Chord Pad every half-bar (every 4 steps)
@@ -362,40 +340,33 @@ export class AnthemPlayer {
         const harmNote = this.anthem.harmonyMidi[idx];
         if (leadNote > 0) {
           let holdSteps = 1;
-          for (let k = idx + 1; k < 32 && this.anthem.melodyMidi[k] === -2; k++) {
+          for (let k = idx + 1; k < length && this.anthem.melodyMidi[k] === -2; k++) {
             holdSteps++;
           }
           const leadDur = stepSec * (holdSteps + 0.18);
           this.playLeadVoice(midiToFreq(leadNote), now, leadDur, this.anthem.styleId);
-          if (harmNote > 0) {
-            this.playHarmonyVoice(midiToFreq(harmNote), now, leadDur * 0.95, this.anthem.styleId);
-          }
         }
+        if(harmNote>0){
+          let hold=1;for(let k=idx+1;k<length&&this.anthem.harmonyMidi[k]===-2;k++)hold++;
+          this.playHarmonyVoice(midiToFreq(harmNote),now,stepSec*hold,this.anthem.styleId);
+        }
+        const counter=this.anthem.counterMidi[idx];
+        if(counter>0&&(alternate||idx>=length/2))this.playHarmonyVoice(midiToFreq(counter+12),now,stepSec*.82,this.anthem.styleId);
+        const accent=this.anthem.accentMidi[idx];
+        if(alternate&&accent>0)this.playChime(midiToFreq(accent),now,stepSec*3);
       }
 
       // 4. Concert Timpani, Snare & Tubular Chimes
       if (this.layerMask.percussion) {
-        const barStep = idx % 8;
-        if (barStep === 0) {
-          this.playTimpani(now, this.anthem.chords[Math.floor(idx / 4)].rootMidi - 12, 0.28);
-          if (idx === 0 || idx === 16) {
-            this.playChime(midiToFreq(this.anthem.chords[Math.floor(idx / 4)].rootMidi + 24), now, stepSec * 3.5);
-          }
-        } else if (barStep === 4) {
-          this.playTimpani(now, this.anthem.chords[Math.floor(idx / 4)].rootMidi - 7, 0.2);
-          if (this.anthem.styleId === 'brass_march' || this.anthem.styleId === 'clockwork_orchestra') {
-            this.playSnare(now, 0.11);
-          }
-        } else if (barStep === 2 || barStep === 6) {
-          if (this.anthem.styleId === 'tribal_drums') {
-            this.playTimpani(now, 43, 0.16);
-          } else if (this.anthem.styleId === 'clockwork_orchestra') {
-            this.playSnare(now, 0.06);
-          }
+        const rhythm=this.anthem.rhythm[idx],root=this.anthem.chords[Math.floor(idx/4)].rootMidi;
+        if(rhythm===1)this.playTimpani(now,root-12,.20);
+        if(rhythm===2){
+          if(this.anthem.styleId==='tribal_drums')this.playTimpani(now,root-5,.13);
+          else this.playSnare(now,.065);
         }
+        if(idx%16===0&&alternate)this.playChime(midiToFreq(root+24),now,stepSec*3.5);
       }
-
-      this.step = (this.step + 1) % 32;
+      this.step=(this.step+1)%(length*2);
     };
 
     tick();

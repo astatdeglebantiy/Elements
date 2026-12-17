@@ -49,7 +49,7 @@ export type WorldBiomeId =
   | 'temperate_grassland' | 'temperate_forest' | 'temperate_rainforest' | 'tropical_rainforest'
   | 'tropical_dry_forest' | 'savanna' | 'hot_desert' | 'cold_desert' | 'steppe'
   | 'mediterranean' | 'wetland' | 'alpine' | 'ice_sheet' | 'montane_forest'
-  | 'boreal_bog' | 'chaparral' | 'dunes' | 'salt_marsh' | 'rocky_coast'
+  | 'coastal_lowland' | 'boreal_bog' | 'chaparral' | 'dunes' | 'salt_marsh' | 'rocky_coast'
   | 'void_rift'
   | `elemental_${string}`;
 
@@ -64,6 +64,7 @@ export interface WorldBiomeMeta {
 }
 
 export interface WorldContinent {
+  kind?: 'continent' | 'island';
   id: string;
   name: string;
   label: string;

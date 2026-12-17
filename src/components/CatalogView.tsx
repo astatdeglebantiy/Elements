@@ -659,121 +659,28 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
             </div>
           )}
 
-          {/* 3. CONTINENTS & SUNDERING (Static Archetypes + World Embodiment) */}
+          {/* Actual landmasses, independently named by the geographic generator. */}
           {category === 'continents' && (
-            <div className="space-y-5">
+            <div className="space-y-4">
               <div className="border-b border-[#E4D5B7] pb-4">
-                <div className="text-xs text-[#6B5A42] flex items-center gap-1.5">
-                  <Globe className="w-3.5 h-3.5 text-[#854D0E]" />
-                  Фундаментальная география и тектонический раскол
-                </div>
-                <h2 className="font-display text-3xl font-bold text-[#1B1610] mt-1">
-                  Канонические континенты и механика Раскола
-                </h2>
-                <p className="text-sm text-[#5C4B35] mt-1">{SUNDERING_MECHANICS_LORE.summary}</p>
+                <h2 className="font-display text-3xl font-bold text-[#1B1610]">Материки и острова</h2>
+                <p className="text-sm text-[#5C4B35] mt-1">{world.sunderingNote}</p>
               </div>
-
-              <div className="p-4 rounded-xl bg-[#F5ECD7] border border-[#DECBA1] space-y-2">
-                <div className="text-sm font-semibold text-[#1B1610]">
-                  {SUNDERING_MECHANICS_LORE.title}
-                </div>
-                <ul className="space-y-1 text-xs text-[#3B2F21] list-disc pl-5">
-                  {SUNDERING_MECHANICS_LORE.rules.map((r, i) => (
-                    <li key={i} className="leading-relaxed">
-                      {r}
-                    </li>
-                  ))}
-                </ul>
-                <div className="p-2.5 rounded-lg bg-[#FAF6EC] border border-[#E0CFA8] text-xs text-[#713F12] mt-2">
-                  <strong>Хроника текущего мира {world.worldName}:</strong> {world.sunderingNote}
-                </div>
-              </div>
-
-              <div className="space-y-4">
-                {CONTINENT_ARCHETYPES.filter(
-                  (a) => matchText(a.title) || matchText(a.tectonicLore) || matchText(a.mechanicRule)
-                ).map((arch) => {
-                  const cont = world.continents.find((c) => c.id === arch.continentIdMatch);
-                  const citiesHere = cont
-                    ? world.cities.filter((c) => c.continentId === cont.id)
-                    : [];
-                  const gpHere = cont
-                    ? world.greatPlaces.filter((g) => g.continentId === cont.id)
-                    : [];
-                  return (
-                    <div
-                      key={arch.id}
-                      className="p-4 rounded-xl bg-[#F5ECD7] border border-[#DECBA1] space-y-3"
-                    >
-                      <div className="flex flex-wrap items-start justify-between gap-3">
-                        <div>
-                          <div className="text-xs font-medium text-[#854D0E]">
-                            Канонический архетип · {arch.isolationType}
-                          </div>
-                          <h3 className="font-display text-2xl font-bold text-[#1B1610] mt-0.5">
-                            {arch.title}
-                          </h3>
-                        </div>
-                        {cont && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              onNavigate({ tab: 'world', focusContinentId: cont.id })
-                            }
-                            className="min-h-[38px] px-3 py-1.5 text-xs font-medium bg-[#FAF6EC] border border-[#CBB68B] rounded-lg hover:bg-white text-[#1B1610]"
-                          >
-                            Показать на карте {world.worldName}
-                          </button>
-                        )}
-                      </div>
-
-                      <p className="text-xs text-[#3B2F21] leading-relaxed">
-                        <strong>Фундаментальный лор:</strong> {arch.tectonicLore}
-                      </p>
-                      <p className="text-xs text-[#3B2F21] leading-relaxed">
-                        <strong>Закон механики:</strong> {arch.mechanicRule}
-                      </p>
-                      <p className="text-xs text-[#5C4B35] leading-relaxed">
-                        <strong>Типичный облик культур:</strong> {arch.culturalTendency}
-                      </p>
-
-                      {cont && (
-                        <div className="p-3 rounded-lg bg-[#FAF6EC] border border-[#DFCEAA] space-y-2 text-xs">
-                          <div className="font-semibold text-[#1B1610] flex items-center gap-2">
-                            <span
-                              className="w-3 h-3 rounded-xs shrink-0"
-                              style={{ backgroundColor: cont.color }}
-                            />
-                            Проявление в мире {world.worldName}: {translate(cont.name)} ({cont.separationEra})
-                          </div>
-                          <p className="text-[#5C4B35]">{cont.separationCause}</p>
-                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                            <span className="text-[#6B5A42]">Поселения ({citiesHere.length}):</span>
-                            <MoreCities cities={citiesHere} limit={6} onNavigate={onNavigate}/>
-                          </div>
-                          {gpHere.length > 0 && (
-                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                              <span className="text-[#6B5A42]">Великие места:</span>
-                              {gpHere.map((g) => (
-                                <CrossLink
-                                  key={g.id}
-                                  tone="rust"
-                                  label={`${translate(g.name)} (${translate(g.statusLabel)})`}
-                                  onClick={() =>
-                                    g.status === 'lost'
-                                      ? onNavigate({ tab: 'history', category: 'great_place' })
-                                      : onNavigate({ tab: 'world', focusGreatPlaceId: g.id })
-                                  }
-                                />
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
+              {[...world.continents].sort((a,b)=>Number(b.id===initialItemId)-Number(a.id===initialItemId)).filter(c=>matchText(c.name)||matchText(c.separationCause)).map(cont=>{
+                const citiesHere=world.cities.filter(c=>c.continentId===cont.id);
+                const area=world.cells.filter(c=>c.continentId===cont.id).length;
+                return <div key={cont.id} className={`p-4 rounded-xl border space-y-2 ${initialItemId===cont.id?'bg-[#F4E5C3] border-[#A76A22]':'bg-[#F5ECD7] border-[#DECBA1]'}`}>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div><div className="text-xs text-[#854D0E]">{cont.kind==='island'?'Остров':'Материк'} · {Math.round(area/world.cells.filter(c=>c.isLand).length*1000)/10}% суши</div>
+                    <h3 className="font-display text-2xl font-bold">{translate(cont.name)}</h3></div>
+                    <button className="min-h-[38px] px-3 py-1.5 text-xs font-medium bg-[#FAF6EC] border border-[#CBB68B] rounded-lg" onClick={()=>onNavigate({tab:'world',focusContinentId:cont.id})}>Показать на карте</button>
+                  </div>
+                  <p className="text-xs">{cont.separationCause} {cont.culturalDivergence}</p>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs"><span>Поселения ({citiesHere.length}):</span><MoreCities cities={citiesHere} limit={6} onNavigate={onNavigate}/></div>
+                </div>;
+              })}
+              <h3 className="font-display text-xl font-bold">Возможные географические архетипы</h3>
+              {CONTINENT_ARCHETYPES.filter(a=>matchText(a.title)||matchText(a.tectonicLore)||matchText(a.mechanicRule)).map(arch=><div key={arch.id} className="p-3 rounded-lg border border-[#DECBA1] text-xs space-y-1"><strong>{arch.title}</strong><p>{arch.mechanicRule}</p></div>)}
             </div>
           )}
 

@@ -323,3 +323,66 @@ test('heraldry is seeded, diverse, and rendered in both flag and shield',()=>{
   assert.ok(civicInstitution('federalism').autonomy>civicInstitution('imperial').autonomy);
   assert.ok(civicInstitution('stratocracy').mobilization>civicInstitution('mercantile').mobilization);
 });
+
+import {landGroups} from '../src/engine/geography';
+import {buildAnthem} from '../src/engine/anthemSynthesizer';
+import {generateCountryName} from '../src/engine/nameGenerator';
+test('seed changes the landmass geometry, and every geographical name belongs to one connected component',()=>{
+  for(const landform of ['terra','pangaea','archipelago','remote'] as const){
+    let previous:ReturnType<typeof generateWorld>|undefined;
+    for(const seed of [1,42,3084,8923,445566]){
+      const w=generateWorld(seed,{size:1,landform});
+      const groups=landGroups(w.cells,w.cols,w.rows);
+      assert.equal(groups.length,w.continents.length);
+      assert.equal(new Set(w.continents.map(c=>c.name)).size,w.continents.length);
+      for(const group of groups){
+        assert.equal(new Set(group.map(c=>c.continentId)).size,1);
+        const c=w.continents.find(c=>c.id===group[0].continentId)!;
+        assert.ok(c&&group.some(v=>v.x===c.center.x&&v.y===c.center.y));
+        if(c.kind==='island')assert.ok(!geographicLabels(w,[]).some(l=>l.id===c.id));
+      }
+      assert.ok(w.cities.every(p=>w.cells.find(c=>c.x===p.pos.x&&c.y===p.pos.y)?.continentId===p.continentId));
+      const coast=w.cells.filter(c=>c.biome==='coastal_lowland');
+      assert.ok(coast.length>0);
+      for(const c of coast){
+        const x=c.id%w.cols,y=Math.floor(c.id/w.cols);
+        assert.ok(w.cells.some(v=>!v.isLand&&Math.abs(v.id%w.cols-x)+Math.abs(Math.floor(v.id/w.cols)-y)<=2));
+      }
+      if(previous){const prev=previous;const union=w.cells.filter((c,i)=>c.isLand||prev.cells[i].isLand).length;
+        assert.ok(w.cells.filter((c,i)=>c.isLand!==prev.cells[i].isLand).length/union>.22);}
+      previous=w;
+    }
+  }
+});
+test('original anthem arrangements vary, have independent tracks and a complete extended loop',()=>{
+  const world=generateWorld(3084);
+  const lengths=new Set<number>(),patterns=new Set<string>(),progressions=new Set<string>(),names=new Set<string>();
+  for(const pin of world.cities){
+    const a=buildAnthem(pin),n=a.melodyMidi.length;
+    assert.deepEqual(a,buildAnthem(pin));
+    assert.ok(n===64||n===96);
+    for(const track of [a.harmonyMidi,a.bassMidi,a.counterMidi,a.accentMidi,a.rhythm])assert.equal(track.length,n);
+    assert.equal(a.chords.length*4,n);
+    assert.ok(a.counterMidi.some((v,i)=>v>0&&a.melodyMidi[i]!==-1));
+    assert.ok(a.accentMidi.some(v=>v>0));
+    lengths.add(n);patterns.add(a.rhythm.join(','));progressions.add(a.chords.map(c=>c.rootMidi-a.chords[0].rootMidi).join(','));
+    names.add(generateCountryName(pin.seed,pin.name,pin.ideology).split(' «')[0]);
+  }
+  assert.equal(lengths.size,2);assert.ok(patterns.size>=3&&progressions.size>=8&&names.size>=8);
+  const later=worldAtYear(world,simulateWorld(world),FINAL_YEAR);
+  assert.ok(later.regions.every(r=>!r.name.startsWith('Вольные земли ')&&!r.name.startsWith('Вольный полис ')));
+});
+test('regional labels span real connected feature areas',()=>{
+ const w=generateWorld(3084);
+ const features=naturalFeatures(w),labels=geographicLabels(w,features);
+ const regions=features.filter(f=>f.cellIds&&f.cellIds.length>30);
+ assert.ok(regions.length>0);
+ for(const f of regions){
+  const l=labels.find(l=>l.id===f.id)!;
+  const ids=new Set(f.cellIds);
+  assert.ok(l.path.every(p=>ids.has(cellAtPoint(w,p)!.id)));
+ }
+ const markup=renderToStaticMarkup(React.createElement(WorldMapView,{world:w,themeId:'parchment',onThemeChange:()=>{},onOpenCity:()=>{},onNavigate:()=>{}}));
+ assert.match(markup,/textLength=/);
+ assert.match(markup,/lengthAdjust="spacing"/);
+});

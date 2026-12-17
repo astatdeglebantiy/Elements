@@ -114,6 +114,7 @@ export const BIOMES: Record<WorldBiomeId, WorldBiomeMeta> = {
   boreal_bog: {id:"boreal_bog",name:"Таёжные болота",color:"#758979",blueprintColor:"#758979",atlasColor:"#758979",cityTerrain:"island_delta",desc:"Холодные торфяники."},
   chaparral: {id:"chaparral",name:"Жестколистные кустарники",color:"#b4a866",blueprintColor:"#b4a866",atlasColor:"#b4a866",cityTerrain:"plains",desc:"Сухие кустарниковые ландшафты."},
   dunes: {id:"dunes",name:"Песчаные дюны",color:"#e1c58a",blueprintColor:"#e1c58a",atlasColor:"#e1c58a",cityTerrain:"plains",desc:"Подвижные пески."},
+  coastal_lowland: {id:"coastal_lowland",name:"Прибрежные низины",color:"#c8c6a0",blueprintColor:"#c8c6a0",atlasColor:"#c8c6a0",cityTerrain:"coastal_bay",desc:"Низкие земли у моря, речных устьев и лагун."},
   salt_marsh: {id:"salt_marsh",name:"Солончаковые марши",color:"#8dac9e",blueprintColor:"#8dac9e",atlasColor:"#8dac9e",cityTerrain:"island_delta",desc:"Прибрежные солёные низины."},
   rocky_coast: {id:"rocky_coast",name:"Скалистые берега",color:"#9a9680",blueprintColor:"#9a9680",atlasColor:"#9a9680",cityTerrain:"coastal_bay",desc:"Каменистые приморские участки."},
   temperate_grassland: {"id": "temperate_grassland", "name": "Умеренные луга", "color": "#9BB876", "blueprintColor": "#9BB876", "atlasColor": "#9BB876", "cityTerrain": "plains", "desc": "Плодородные луговые равнины."},

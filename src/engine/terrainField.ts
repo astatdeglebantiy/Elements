@@ -17,61 +17,75 @@ export function fractal(x:number,y:number,seed:number,octaves=5){
   for(let i=0;i<octaves;i++){value+=noise(x,y,seed+i*101)*amplitude;weight+=amplitude;x*=2.03;y*=2.03;amplitude*=0.5;}
   return value/weight;
 }
-type Lobe={x:number;y:number;rx:number;ry:number;angle:number;zone:'cont_west'|'cont_east'|'cont_south'};
+type Lobe={x:number;y:number;rx:number;ry:number;angle:number};
 const clamp=(v:number,min:number,max:number)=>Math.max(min,Math.min(max,v));
 export function createTerrainField(seed:number,landform:Landform){
   const rng=mulberry32(seed^0x63a97b1), lobes:Lobe[]=[];
-  const add=(x:number,y:number,rx:number,ry:number,zone:Lobe['zone'],jitter=0.025)=>{
-    lobes.push({x:x+(rng()-0.5)*jitter,y:y+(rng()-0.5)*jitter,rx:rx*(0.9+rng()*0.2),ry:ry*(0.9+rng()*0.2),angle:(rng()-0.5)*0.65,zone});
+  const between=(a:number,b:number)=>a+(b-a)*rng();
+  const add=(x:number,y:number,rx:number,ry:number,angle=between(-Math.PI,Math.PI))=>{
+    lobes.push({x,y,rx,ry,angle});
+  };
+  // Each plate has a seeded backbone, branching lobes and a variable orientation.
+  const plate=(x:number,y:number,rx:number,ry:number,angle:number,count:number)=>{
+    add(x,y,rx*.78,ry*.78,angle);
+    for(let i=0;i<count;i++){
+      const a=between(0,Math.PI*2),d=between(.25,.84);
+      const dx=Math.cos(a)*rx*d,dy=Math.sin(a)*ry*d;
+      add(x+dx*Math.cos(angle)-dy*Math.sin(angle),y+dx*Math.sin(angle)+dy*Math.cos(angle),
+        rx*between(.34,.68),ry*between(.34,.68),angle+between(-.9,.9));
+    }
   };
   if(landform==='pangaea'){
-    add(0.50,0.51,0.36,0.29,'cont_west');
-    add(0.31,0.42,0.22,0.25,'cont_west');
-    add(0.68,0.43,0.22,0.25,'cont_east');
-    add(0.53,0.69,0.20,0.20,'cont_south');
-    add(0.75,0.64,0.12,0.15,'cont_east');
+    plate(between(.44,.56),between(.43,.57),between(.34,.42),between(.23,.34),between(-.45,.45),12);
+    // A substantial core guarantees one continuous supercontinent.
+    add(.5,.5,.25,.22,0);
   }else if(landform==='terra'){
-    add(0.24,0.36,0.19,0.25,'cont_west',0.06);
-    add(0.19,0.52,0.12,0.24,'cont_west',0.04);
-    add(0.75,0.37,0.19,0.24,'cont_east',0.06);
-    add(0.80,0.48,0.13,0.16,'cont_east');
-    add(0.52,0.83,0.14,0.105,'cont_south');
-
+    // Three major plates, but independent shapes, orientations, positions and sizes.
+    plate(between(.19,.28),between(.31,.43),between(.19,.24),between(.22,.30),between(-.36,.36),8);
+    plate(between(.72,.82),between(.31,.43),between(.19,.24),between(.22,.30),between(-.36,.36),8);
+    plate(between(.40,.60),between(.80,.86),between(.13,.19),between(.105,.15),between(-.45,.45),6);
   }else if(landform==='remote'){
-    add(0.25,0.48,0.22,0.34,'cont_west');
-    add(0.31,0.38,0.16,0.22,'cont_west');
-    add(0.86,0.27,0.11,0.16,'cont_east');
-    add(0.89,0.55,0.09,0.14,'cont_east');
-    add(0.67,0.85,0.10,0.085,'cont_south');
+    const flip=rng()<.5?1:-1;
+    plate(.5+flip*between(.22,.27),between(.40,.53),between(.19,.24),between(.23,.30),between(-.35,.35),10);
+    for(let i=0,n=3+Math.floor(rng()*3);i<n;i++)
+      plate(.5-flip*between(.16,.39),.13+i*.74/(n-1),between(.10,.145),between(.085,.145),between(-.8,.8),3);
   }else{
-    // Dispersed island chains with open water between clusters.
-    for(let row=0;row<4;row++)for(let col=0;col<6;col++){
-      const x=0.09+col*0.164,y=0.16+row*0.226;
-      const zone=row===3?'cont_south':col<3?'cont_west':'cont_east';
-      add(x,y,0.032+rng()*0.031,0.047+rng()*0.036,zone,0.055);
+    // Poisson-like scattered islands rather than a fixed grid.
+    const count=20+Math.floor(rng()*13);
+    for(let i=0;i<count;i++){
+      let x=0,y=0;
+      for(let t=0;t<100;t++){
+        x=between(.055,.945);y=between(.075,.925);
+        if(lobes.every(l=>Math.hypot(l.x-x,(l.y-y)*.8)>.105))break;
+      }
+      if(lobes.every(l=>Math.hypot(l.x-x,(l.y-y)*.8)>.085))
+        add(x,y,between(.026,.053),between(.036,.075));
     }
   }
+  const warp=landform==='archipelago'?.045:between(.16,.27);
+  const rough=between(.19,.28);
+  const divideX=between(.46,.54), divideY=between(.67,.73), phase=between(0,6.28);
+  // Precompute rotations: the renderer evaluates this field many thousands of times.
+  const rotated=lobes.map(l=>({...l,c:Math.cos(l.angle),s:Math.sin(l.angle)}));
   return (x:number,y:number)=>{
-    // Smooth domain warping and coast perturbations add bays, capes and peninsulas.
-    const warp=landform==='archipelago'?0.032:0.074;
-    const px=x+(fractal(x*4,y*4,seed+170,4)-0.5)*warp;
-    const py=y+(fractal(x*4,y*4,seed+340,4)-0.5)*warp;
-    let best=-Infinity, zone:Lobe['zone']='cont_west';
-    for(const l of lobes){
-      const dx=px-l.x,dy=py-l.y,c=Math.cos(l.angle),s=Math.sin(l.angle);
-      const d=Math.hypot((dx*c-dy*s)/l.rx,(dx*s+dy*c)/l.ry);
-      const v=1-d;
-      if(v>best){best=v;zone=l.zone;}
+    const px=x+(fractal(x*3.2,y*3.2,seed+170,4)-.5)*warp;
+    const py=y+(fractal(x*3.2,y*3.2,seed+340,4)-.5)*warp;
+    let best=-Infinity;
+    for(const l of rotated){
+      const dx=px-l.x,dy=py-l.y;
+      best=Math.max(best,1-Math.hypot((dx*l.c-dy*l.s)/l.rx,(dx*l.s+dy*l.c)/l.ry));
     }
-    const detail=(fractal(x*17,y*13,seed+701,5)-0.5)*0.16;
-    const relief=(fractal(x*7,y*7,seed+903,5)-0.42)*0.17;
-    const edge=clamp(Math.min(x,1-x,y,1-y)/0.037,0,1);
-    let elevation=clamp((SEA_LEVEL+best*0.31+detail+relief*Math.max(0,best))*edge,0,1);
+    const detail=(fractal(x*11,y*11,seed+701,5)-.5)*rough;
+    const relief=(fractal(x*7,y*7,seed+903,5)-.42)*.25;
+    const edge=clamp(Math.min(x,1-x,y,1-y)/.037,0,1);
+    let elevation=clamp((SEA_LEVEL+best*.36+detail+relief*Math.max(0,best))*edge,0,1);
     if(landform==='terra'){
-      // Preserve three separated land masses; only their coastlines vary.
-      if(y<.70&&Math.abs(x-.5)<.055) elevation=Math.min(elevation,SEA_LEVEL-.025+Math.abs(x-.5)*.35);
-      if(Math.abs(y-.70)<.035) elevation=Math.min(elevation,SEA_LEVEL-.023+Math.abs(y-.70)*.5);
+      // Curved ocean corridors prevent the three variable plate masses from merging.
+      const vertical=Math.abs(x-divideX-Math.sin(y*7+phase)*.034);
+      const horizontal=Math.abs(y-divideY-Math.sin(x*8+phase)*.025);
+      const gap=Math.min(horizontal,y<divideY?vertical:1);
+      if(gap<.030)elevation=Math.min(elevation,SEA_LEVEL-.018-(.030-gap)*.8);
     }
-    return {elevation,zone};
+    return {elevation};
   };
 }

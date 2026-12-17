@@ -935,7 +935,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
             {selectedContinent && (
               <section className="space-y-2.5 p-3 rounded-lg bg-[#F3E9D2] border border-[#CBB68B]">
                 <div className="text-xs font-semibold text-[#854D0E]">
-                  Континент · {selectedContinent.separationEra}
+                  {selectedContinent.kind==='island'?'Остров':'Континент'} · {selectedContinent.separationEra}
                 </div>
                 <h3 className="font-display text-2xl font-bold text-[#1B1610]">
                   {translate(selectedContinent.name)}

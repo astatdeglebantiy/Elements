@@ -2,7 +2,7 @@ import type { WorldAlliance, WorldCityPin, WorldMapData, WorldRegion, WorldTrade
 import type { SettlementState } from './simulation';
 import { generateHeraldry } from './heraldry';
 import {civicInstitution} from './civicInstitutions';
-import { mulberry32 } from './nameGenerator';
+import { mulberry32, generateCountryName } from './nameGenerator';
 
 type Country = { id:number; name:string; capitalId:string; foundedYear:number; color:string; stability:number };
 type RecordEvent = (year:number,pin:WorldCityPin|undefined,category:HistoryEventCategory,title:string,summary:string)=>void;
@@ -69,7 +69,7 @@ export class Politics {
     const found=(s:SettlementState,reason:string)=>{
       const original=this.originRegions.get(s.pin.id);
       const id=original&&!this.usedIds.has(original.id)?original.id:this.nextId++;
-      const country:Country={id,name:original?.name??`Вольные земли ${s.pin.name}`,capitalId:s.pin.id,foundedYear:year,color:original?.color??palette[id%palette.length],stability:0.72};
+      const country:Country={id,name:original?.name??generateCountryName(s.pin.seed+year,s.pin.name,s.pin.ideology,s.pin.polityType==='city_state'),capitalId:s.pin.id,foundedYear:year,color:original?.color??palette[id%palette.length],stability:0.72};
       this.usedIds.add(id);this.founded.set(s.pin.id,year);this.countries.set(id,country);this.owners.set(s.pin.id,id);
       record(year,s.pin,'empire',`Образование: ${country.name}`,reason);
     };
@@ -81,7 +81,7 @@ export class Politics {
         const candidate=[...this.countries.values()].map(c=>({c,s:capital(c)}))
           .filter(v=>this.sameLand(s.pin,v.s.pin)&&distance(s.pin,v.s.pin)<240)
           .sort((a,b)=>distance(s.pin,a.s.pin)-distance(s.pin,b.s.pin))[0];
-        if(!candidate||origin||this.culture(s.pin,candidate.s.pin)<0.34){
+        if(!candidate||origin||(s.population>=4500&&this.culture(s.pin,candidate.s.pin)<0.34)){
           found(s,'Рост поселения и собственные институты привели к независимости.');
         }
       }

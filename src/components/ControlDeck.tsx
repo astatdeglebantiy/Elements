@@ -960,12 +960,12 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({
                 </div>
 
                 </>}
-                {/* 32-step Symphonic Phrase Visualizer */}
+                {/* Current sixteen-step phrase visualizer */}
                 <div className="grid grid-cols-16 gap-0.5 h-8 items-end">
-                  {anthem.melodyMidi.slice(0, 16).map((m, idx) => {
+                  {anthem.melodyMidi.slice(Math.max(0,Math.floor(activeBeat/16))*16,Math.max(0,Math.floor(activeBeat/16))*16+16).map((m, idx) => {
                     const isRest = m === -1;
                     const isHold = m === -2;
-                    const isCurrent = activeBeat === idx || activeBeat === idx + 16;
+                    const isCurrent = activeBeat>=0 && activeBeat%16===idx;
                     const heightPct = isRest ? 18 : isHold ? 62 : Math.min(100, 42 + ((m - 52) % 16) * 4);
                     return (
                       <div

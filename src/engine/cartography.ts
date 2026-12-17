@@ -1,7 +1,6 @@
 import type { Point2D } from '../types/city';
 import type {WorldMapData,WorldBiomeId} from '../types/world';
 import { mulberry32 } from './nameGenerator';
-import {landComponents} from './politics';
 export type LabelCandidate={id:string;name:string;x:number;y:number;priority:number;radius?:number;fontSize?:number;style?:string};
 export type LabelPlacement=LabelCandidate&{left:number;top:number;width:number;height:number};
 export type MarkerCandidate={id:string;x:number;y:number;radius:number;priority:number};
@@ -50,6 +49,7 @@ const types=[
  {kind:'Пустыня',test:(c:WorldMapData['cells'][number])=>c.isLand&&/desert/.test(c.biome),desc:'Засушливая область, сформированная температурой и недостатком влаги.'},
  {kind:'Море',test:(c:WorldMapData['cells'][number])=>!c.isLand&&c.biome==='shallow_sea',desc:'Мелководная морская акватория у берегов.'},
  {kind:'Океаническая область',test:(c:WorldMapData['cells'][number])=>!c.isLand&&c.biome==='deep_ocean',desc:'Открытые глубокие воды, разделяющие земли.'},
+ {kind:'Прибрежная низина',test:(c:WorldMapData['cells'][number])=>c.biome==='coastal_lowland',desc:'Низкая полоса суши вдоль воды.'},
  {kind:'Болотная область',test:(c:WorldMapData['cells'][number])=>c.isLand&&c.biome==='wetland',desc:'Переувлажнённая низменность.'},
  {kind:'Стихийная область',test:(c:WorldMapData['cells'][number])=>c.isLand&&c.biome.startsWith('elemental_'),desc:'Редкая природная область, изменённая проявлением местной стихии.'},
  {kind:'Ледниковая область',test:(c:WorldMapData['cells'][number])=>c.isLand&&/ice_sheet|ice_tundra/.test(c.biome),desc:'Холодная область с вечной мерзлотой или ледниками.'},
@@ -66,24 +66,27 @@ export function naturalFeatures(world:WorldMapData):NaturalFeature[]{
    if(r.length<2)continue;
    const pos=r[Math.floor(r.length/2)];add('Река',pos,'Речная долина и водоток, питающие окружающий ландшафт.',cellAt(pos).biome,undefined,r);
  }
- const components=landComponents(world);
- const islands=new Map<number,WorldMapData['cells']>();
- for(let i=0;i<components.length;i++)if(components[i]>=0){
-   const group=islands.get(components[i])??[];group.push(world.cells[i]);islands.set(components[i],group);
- }
- const groups=[...islands.values()].filter(g=>g.length>=8&&g.length<world.cells.length*.035).sort((a,b)=>b.length-a.length).slice(0,7);
- for(const group of groups){
-   const p=group.reduce((a,b)=>a.elevation>b.elevation?a:b);
-   if(result.every(f=>Math.hypot(f.pos.x-p.x,f.pos.y-p.y)>world.width*.04))add('Остров',{x:p.x,y:p.y},'Обособленный участок суши, окружённый водой.',p.biome,group.map(c=>c.id));
+ for(const island of world.continents.filter(c=>c.kind==='island')){
+   const group=world.cells.filter(c=>c.continentId===island.id);
+   if(group.length<4)continue;
+   const p=group.find(c=>c.x===island.center.x&&c.y===island.center.y)??group[0];
+   add('Остров',{x:p.x,y:p.y},'Обособленный участок суши, окружённый водой.',p.biome,group.map(c=>c.id));
+   result[result.length-1].name='Остров '+island.name;
  }
  for(const node of world.elementalNodes){const cells=world.cells.filter(c=>c.elementalSourceId===node.id);if(cells.length){const p=cells.reduce((a,b)=>Math.hypot(a.x-node.pos.x,a.y-node.pos.y)<Math.hypot(b.x-node.pos.x,b.y-node.pos.y)?a:b);add("Стихийная область",{x:p.x,y:p.y},"Земли, изменённые проявлением местной стихии.",p.biome,cells.map(c=>c.id));}}
  for(const type of types.filter(t=>t.kind!=="Стихийная область")){
-   const pool=world.cells.filter(type.test);const count=Math.min(4,Math.ceil(pool.length/(world.cells.length*.065)));
-   for(let i=0;i<count;i++){
-     const sample=Array.from({length:Math.min(40,pool.length)},()=>pool[Math.floor(rng()*pool.length)]).filter(Boolean)
-       .sort((a,b)=>Math.min(...result.map(f=>Math.hypot(f.pos.x-b.x,f.pos.y-b.y)),world.width)-Math.min(...result.map(f=>Math.hypot(f.pos.x-a.x,f.pos.y-a.y)),world.width));
-     const p=sample.find(c=>result.every(f=>Math.hypot(f.pos.x-c.x,f.pos.y-c.y)>world.width*.065));
-     if(p){const ids=connectedCells(world,p.id,c=>type.test(c)&&(type.kind!=='Стихийная область'||c.elementalSourceId===p.elementalSourceId),world.width*.17);add(type.kind,{x:p.x,y:p.y},type.desc,p.biome,ids);}
+   const pool=world.cells.filter(type.test),claimed=new Set<number>(),patches:number[][]=[];
+   for(const p of pool){
+     if(claimed.has(p.id))continue;
+     const ids=connectedCells(world,p.id,type.test);
+     ids.forEach(id=>claimed.add(id));
+     if(ids.length>=5)patches.push(ids);
+   }
+   const count=Math.min(4,Math.max(1,Math.ceil(pool.length/(world.cells.length*.065))));
+   for(const ids of patches.sort((a,b)=>b.length-a.length).slice(0,count)){
+     const path=areaLabelPath(world,ids);
+     const mid=path[Math.floor(path.length/2)],p=world.cells[ids.reduce((a,b)=>Math.hypot(world.cells[a].x-mid.x,world.cells[a].y-mid.y)<Math.hypot(world.cells[b].x-mid.x,world.cells[b].y-mid.y)?a:b)];
+     add(type.kind,{x:p.x,y:p.y},type.desc,p.biome,ids);
    }
  }
  return result;
@@ -106,15 +109,19 @@ export function areaLabelPath(world:WorldMapData,ids:number[]):Point2D[]{
  const set=new Set(ids),dx=world.width/world.cols,dy=world.height/world.rows,step=Math.min(dx,dy)/2;
  const cx=cells.reduce((n,c)=>n+c.x,0)/cells.length,cy=cells.reduce((n,c)=>n+c.y,0)/cells.length;
  let xx=0,yy=0,xy=0;for(const c of cells){const x=c.x-cx,y=c.y-cy;xx+=x*x;yy+=y*y;xy+=x*y;}
- const angle=.5*Math.atan2(2*xy,xx-yy),ux=Math.cos(angle),uy=Math.sin(angle);
+ const axis=.5*Math.atan2(2*xy,xx-yy);let best:Point2D[]=[];
+ // A single principal-axis chord misses curved or irregular areas. Try several
+ // orientations and parallel lines, always keeping the entire path inside the patch.
+ for(const angle of [axis,axis-.35,axis+.35,axis-.75,axis+.75,0]){
+ const ux=Math.cos(angle),uy=Math.sin(angle);
  const along=cells.map(c=>(c.x-cx)*ux+(c.y-cy)*uy),across=cells.map(c=>-(c.x-cx)*uy+(c.y-cy)*ux);
- const low=Math.min(...along)-step,high=Math.max(...along)+step;let best:Point2D[]=[];
- for(const offset of [0,...[.25,.5,.75].flatMap(f=>[Math.min(...across)*f,Math.max(...across)*f])]){
- let run:Point2D[]=[];
+ const low=Math.min(...along)-step,high=Math.max(...along)+step,lo=Math.min(...across),hi=Math.max(...across);
+ for(let j=0;j<=12;j++){
+ const offset=lo+(hi-lo)*j/12;let run:Point2D[]=[];
  for(let t=low;t<=high;t+=step){const x=cx+t*ux-offset*uy,y=cy+t*uy+offset*ux;const col=Math.floor(x/dx),row=Math.floor(y/dy);
  if(col>=0&&row>=0&&col<world.cols&&row<world.rows&&set.has(row*world.cols+col)){run.push({x,y});if(run.length>best.length)best=[...run];}else run=[];
- }}
- return best.length>1?best:[{x:cells[0].x-dx*.3,y:cells[0].y},{x:cells[0].x+dx*.3,y:cells[0].y}];
+ }}}
+ return best.length>1?best:[{x:(cells[0].id%world.cols+.25)*dx,y:(Math.floor(cells[0].id/world.cols)+.5)*dy},{x:(cells[0].id%world.cols+.75)*dx,y:(Math.floor(cells[0].id/world.cols)+.5)*dy}];
 }
 export function cellAtPoint(world:WorldMapData,p:Point2D){
  if(p.x<0||p.y<0||p.x>=world.width||p.y>=world.height)return undefined;
