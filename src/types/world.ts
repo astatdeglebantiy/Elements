@@ -139,6 +139,9 @@ export interface WorldCell {
 
 export interface WorldRegion {
   id: number;
+  capitalCityId?: string;
+  foundedYear?: number;
+  stability?: number;
   name: string;
   polityType: 'state' | 'city_state';
   eraId: EraId;
@@ -222,7 +225,16 @@ export interface SettlementEconomy {
   shortage: number;
 }
 
+export interface PoliticalRelation {
+  fromRegionId: number;
+  toRegionId: number;
+  score: number;
+  status: 'neutral' | 'allied' | 'war';
+  since: number;
+}
+
 export interface WorldMapData {
+  relations?: PoliticalRelation[];
   landform: 'terra' | 'pangaea' | 'archipelago' | 'remote';
   cols: number;
   rows: number;

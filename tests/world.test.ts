@@ -90,3 +90,50 @@ test('landforms have distinct continuous coastlines and rare elemental biomes',(
     }
   }
 });
+
+test('historical sovereignty, diplomacy and territorial ownership stay consistent',()=>{
+  let wars=0,alliances=0,transfers=0,migrations=0;
+  for(const seed of [1,42,3084,8923]){
+    const base=generateWorld(seed,{size:seed===8923?2:1,landform:'terra'});
+    const simulation=simulateWorld(base);
+    const events=simulation.chronicle.events;
+    wars+=events.filter(e=>e.title.startsWith('Конфликт:')).length;
+    alliances+=events.filter(e=>e.title.startsWith('Союз:')).length;
+    transfers+=events.filter(e=>e.title.startsWith('Переход ')).length;
+    migrations+=events.filter(e=>e.title.startsWith('Переселение ')).length;
+    const first=structuredClone(simulation.frames[0]);
+    assert.equal(first.regions.length,0);
+    for(const f of simulation.frames){
+      const ids=new Set(f.regions.map(r=>r.id));
+      const pins=new Map(f.settlements.map(s=>[s.pin.id,s.pin]));
+      assert.equal(ids.size,f.regions.length);
+      assert.ok(f.settlements.every(s=>s.pin.regionId===null||ids.has(s.pin.regionId)));
+      for(const r of f.regions){
+        const cap=pins.get(r.capitalCityId!);
+        assert.ok(cap?.isCapital&&cap.regionId===r.id);
+        assert.equal(f.settlements.filter(s=>s.pin.regionId===r.id&&s.pin.isCapital).length,1);
+        assert.ok(r.foundedYear!<=f.year&&r.stability!>=0&&r.stability!<=1);
+      }
+      assert.ok(f.relations.every(r=>ids.has(r.fromRegionId)&&ids.has(r.toRegionId)&&r.fromRegionId!==r.toRegionId));
+      assert.ok(f.alliances.every(a=>a.memberCityIds.every(id=>pins.has(id))));
+      for(const route of f.routes){
+        const a=pins.get(route.fromCityId)?.regionId,b=pins.get(route.toCityId)?.regionId;
+        assert.ok(!f.relations.some(r=>r.status==='war'&&((r.fromRegionId===a&&r.toRegionId===b)||(r.fromRegionId===b&&r.toRegionId===a))));
+      }
+    }
+    const w=worldAtYear(base,simulation,FINAL_YEAR);
+    assert.ok(w.regions.length>0);
+    for(const c of w.cities.filter(c=>c.regionId!==null)){
+      const cell=w.cells.find(x=>x.x===c.pos.x&&x.y===c.pos.y);
+      assert.equal(cell?.regionId,c.regionId);
+    }
+    assert.ok(w.cells.every(c=>c.isLand||c.regionId===null));
+    const capital=w.cities.find(c=>c.isCapital)!;
+    const edited=applyWorldEdits(w,{[capital.id]:null});
+    const after=new Set(edited.regions.map(r=>r.id));
+    assert.ok(edited.relations?.every(r=>after.has(r.fromRegionId)&&after.has(r.toRegionId)));
+    assert.ok(edited.regions.every(r=>edited.cities.some(c=>c.id===r.capitalCityId&&c.regionId===r.id)));
+    assert.deepEqual(simulation.frames[0],first);
+  }
+  assert.ok(wars>0&&alliances>0&&transfers>0&&migrations>0);
+});

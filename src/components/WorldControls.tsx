@@ -41,7 +41,7 @@ export function WorldControls({project,world,year,onYear,onGenerate,onImport}:{p
       <label htmlFor="world-year" className="text-sm font-semibold">Год {year}</label>
       <input id="world-year" aria-label="Исторический год" type="range" min={0} max={FINAL_YEAR} step={STEP_YEARS} value={year} onChange={e=>onYear(Number(e.target.value))} className="min-w-28 flex-1 accent-[#854D0E]"/>
       <button className={btn} onClick={()=>onYear(FINAL_YEAR)}>Современность</button>
-      <span className="text-xs">{world.cities.length} поселений · {world.cities.reduce((sum,c)=>sum+(c.population??0),0).toLocaleString('ru-RU')} жителей</span>
+      <span className="text-xs">{world.regions.length} государств · {world.cities.length} поселений · {world.cities.reduce((sum,c)=>sum+(c.population??0),0).toLocaleString('ru-RU')} жителей</span>
     </div>
   </section>;
 }
@@ -52,7 +52,7 @@ export function SettlementList({world,onOpen,onRandom,sandbox,sandboxEnabled,onT
   return <section className="max-w-[1440px] mx-auto px-3 sm:px-6 py-4 space-y-4">
     <div className="flex flex-wrap gap-3 items-center"><h1 className="font-display text-2xl font-bold">Поселения ({world.cities.length})</h1><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Поиск поселения" className={field}/><label className="inline-flex items-center gap-2 text-sm"><input type="checkbox" role="switch" checked={sandboxEnabled} onChange={onToggleSandbox}/>Песочница</label><button className={btn} onClick={onRandom}>{sandbox?'Создать случайное поселение':'Случайное поселение'}</button></div>
     <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-3">{cities.map(c=><article key={c.id} className="rounded-xl border border-[#CBB68B] bg-[#FAF6EC] p-3 min-w-0">
-      <button onClick={()=>onOpen(c)} className="text-left w-full"><div className="flex items-center gap-3 mb-2"><HeraldryEmblem spec={c.heraldry} variant="shield" size={34}/><HeraldryEmblem spec={c.heraldry} variant="flag" size={42}/><span className="font-display font-bold text-lg break-words">{c.name}</span></div><div className="text-xs">{POLITY_LABELS[c.polityType].name} · {c.continentName}</div><div className="text-sm mt-2">{ERAS.find(e=>e.id===c.eraId)?.name} · {BIOMES[c.biome]?.name}</div><div className="text-sm mt-1">{c.population?.toLocaleString('ru-RU')??'—'} жителей · основано {c.foundedYear} г.</div></button>
+      <button onClick={()=>onOpen(c)} className="text-left w-full"><div className="flex items-center gap-3 mb-2"><HeraldryEmblem spec={c.heraldry} variant="shield" size={34}/><HeraldryEmblem spec={c.heraldry} variant="flag" size={42}/><span className="font-display font-bold text-lg break-words">{c.name}</span></div><div className="text-xs">{POLITY_LABELS[c.polityType].name} · {c.regionName??'Независимое поселение'} · {c.continentName}</div><div className="text-sm mt-2">{ERAS.find(e=>e.id===c.eraId)?.name} · {BIOMES[c.biome]?.name}</div><div className="text-sm mt-1">{c.population?.toLocaleString('ru-RU')??'—'} жителей · основано {c.foundedYear} г.</div></button>
       {c.economy&&<div className="grid grid-cols-2 text-xs mt-2 gap-1"><span>Пища: {c.economy.food}</span><span>Руда: {c.economy.ore}</span><span>Знания: {c.economy.knowledge}</span><span>Богатство: {c.economy.wealth}</span><span>Дефицит: {Math.round(c.economy.shortage*100)}%</span></div>}
       {sandbox&&<button className={btn+' mt-3 text-red-800'} onClick={()=>onDelete(c.id)}>Удалить</button>}
     </article>)}</div>

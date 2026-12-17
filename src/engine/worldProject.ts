@@ -1,3 +1,4 @@
+import { territorialOwners } from './politics';
 import type { CityConfig } from '../types/city';
 import type { WorldCityPin, WorldMapData } from '../types/world';
 import { ERAS, IDEOLOGIES, RACES, RELIGIONS, TRADITIONS, POLITY_LABELS, SCALES, TERRAINS } from '../data/doctrines';
@@ -39,7 +40,8 @@ export function readProject(raw: string): WorldProject {
   return {version:1,seed:p.seed,settings:{size:p.settings.size,landform:p.settings.landform},edits};
 }
 export function applyWorldEdits(world: WorldMapData, edits: WorldProject['edits']): WorldMapData {
-  const cities: WorldCityPin[] = world.cities.flatMap(pin => {
+  if(!Object.keys(edits).length)return world;
+  let cities: WorldCityPin[] = world.cities.flatMap(pin => {
     const edit=edits[pin.id];
     if(edit===null) return [];
     if(!edit) return [pin];
@@ -61,14 +63,25 @@ export function applyWorldEdits(world: WorldMapData, edits: WorldProject['edits'
   }
   const ids=new Set(cities.map(c=>c.id));
   const regions=world.regions.flatMap(r=>{
-    const capital=cities.find(c=>c.regionId===r.id&&(c.isCapital||c.polityType==='city_state'));
-    return capital?[{...r,eraId:capital.eraId,ideology:capital.ideology,religion:capital.religion,heraldry:capital.heraldry}]:[];
+    const members=cities.filter(c=>c.regionId===r.id);
+    const capital=members.find(c=>c.id===r.capitalCityId)??members.find(c=>c.isCapital||c.polityType==='city_state')??members.sort((a,b)=>(b.population??0)-(a.population??0))[0];
+    return capital?[{...r,capitalCityId:capital.id,center:capital.pos,eraId:capital.eraId,ideology:capital.ideology,religion:capital.religion,heraldry:capital.heraldry}]:[];
   });
   const regionIds=new Set(regions.map(r=>r.id));
-  return {...world,cities:cities.map(c=>c.regionId!==null&&!regionIds.has(c.regionId)?{...c,regionId:null,regionName:undefined}:c),
-    regions,cells:world.cells.map(c=>c.regionId!==null&&!regionIds.has(c.regionId)?{...c,regionId:null}:c),
+  cities=cities.map(c=>{
+    const r=regions.find(r=>r.id===c.regionId);
+    return r?{...c,isCapital:r.capitalCityId===c.id}:c.regionId!==null?{...c,regionId:null,regionName:undefined,isCapital:false}:c;
+  });
+  const ownership=territorialOwners(world,cities);
+  return {...world,cities,
+    regions,relations:world.relations?.filter(r=>regionIds.has(r.fromRegionId)&&regionIds.has(r.toRegionId)),
+    cells:world.cells.map((c,i)=>({...c,regionId:ownership[i]<0?null:ownership[i]})),
     tradeRoutes:world.tradeRoutes.filter(r=>ids.has(r.fromCityId)&&ids.has(r.toCityId)),
-    alliances:world.alliances.map(a=>({...a,memberCityIds:a.memberCityIds.filter(id=>ids.has(id))})).filter(a=>a.memberCityIds.length>=2),
+    alliances:world.alliances.map(a=>{
+      const pair=world.relations?.find(r=>a.id===`diplomacy_${Math.min(r.fromRegionId,r.toRegionId)}:${Math.max(r.fromRegionId,r.toRegionId)}`);
+      const memberCityIds=pair?regions.filter(r=>r.id===pair.fromRegionId||r.id===pair.toRegionId).flatMap(r=>r.capitalCityId?[r.capitalCityId]:[]):a.memberCityIds.filter(id=>ids.has(id));
+      return {...a,memberCityIds};
+    }).filter(a=>a.memberCityIds.length>=2),
     manifested:{...world.manifested,
       eraIds:[...new Set([...world.manifested.eraIds,...cities.map(c=>c.eraId)])],
       ideologyIds:[...new Set([...world.manifested.ideologyIds,...cities.map(c=>c.ideology)])],

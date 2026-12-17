@@ -306,7 +306,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                   Мир {world.worldName}
                 </h1>
                 <span className="hidden md:inline text-xs font-mono-tabular text-[#6B5A42]">
-                  {world.cities.length} поселений · {world.alliances.length} альянсов
+                  {world.cities.length} поселений · {world.regions.length} государств · {world.alliances.length} альянсов
                 </span>
               </div>
 
@@ -881,7 +881,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                     <div className="text-xs text-[#5C4B35] mt-0.5 flex flex-wrap items-center gap-x-2">
                       <span>
                         {selectedCityRegion
-                          ? `Государство: ${selectedCityRegion.name}`
+                          ? <button className="underline decoration-dotted text-[#854D0E]" onClick={()=>onNavigate?.({tab:'states',regionId:selectedCityRegion.id})}>Государство: {selectedCityRegion.name}</button>
                           : selectedCity.polityType === 'city_state'
                           ? 'Суверенный город-государство'
                           : 'Свободное поселение без привязки к государству'}

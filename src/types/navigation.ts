@@ -1,7 +1,7 @@
 import { EraId, IdeologyId, PolityType, ReligionId, TraditionId } from './city';
 import { HistoryEventCategory, WorldCityPin } from './world';
 
-export type AppTab = 'world' | 'settlements' | 'city' | 'history' | 'scriptures' | 'catalog' | 'archive';
+export type AppTab = 'world' | 'states' | 'settlements' | 'city' | 'history' | 'scriptures' | 'catalog' | 'archive';
 
 export type CatalogCategory =
   | 'symbols'
@@ -17,6 +17,7 @@ export type CatalogCategory =
   | 'polities';
 
 export type NavTarget =
+  | { tab: 'states'; regionId?: number }
   | { tab: 'catalog'; category: CatalogCategory; itemId?: string }
   | { tab: 'scriptures'; religionId: ReligionId; elementalId?: string; raceId?: string }
   | {

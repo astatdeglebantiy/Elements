@@ -1,10 +1,11 @@
 import type { CityConfig } from '../types/city';
-import type { HistoryEvent, SettlementEconomy, WorldChronicle, WorldCityPin, WorldMapData, WorldTradeRoute } from '../types/world';
+import type { HistoryEvent, SettlementEconomy, WorldChronicle, WorldCityPin, WorldMapData, WorldTradeRoute, WorldRegion, WorldAlliance, PoliticalRelation } from '../types/world';
 import { ERAS, IDEOLOGIES, RELIGIONS } from '../data/doctrines';
 import { computeCityCausality } from './causalityEngine';
 import { computeScienceProfile } from './scienceEngine';
 import { generateHeraldry } from './heraldry';
 import { mulberry32 } from './nameGenerator';
+import { Politics, territorialOwners } from './politics';
 
 export const FINAL_YEAR = 1680;
 export const STEP_YEARS = 20;
@@ -18,6 +19,9 @@ export interface SimulationFrame {
   year: number;
   settlements: SettlementState[];
   routes: WorldTradeRoute[];
+  regions: WorldRegion[];
+  relations: PoliticalRelation[];
+  alliances: WorldAlliance[];
 }
 export interface Simulation {
   frames: SimulationFrame[];
@@ -76,6 +80,7 @@ function routesFor(world: WorldMapData, states: SettlementState[]): WorldTradeRo
 export function simulateWorld(world: WorldMapData): Simulation {
   const rng = mulberry32(world.seed + 8131);
   const active = new Map<string, SettlementState>();
+  const politics=new Politics(world);
   const frames: SimulationFrame[] = [];
   const events: HistoryEvent[] = [];
   function record(year: number, pin: WorldCityPin | undefined, category: HistoryEvent['category'], title: string, summary: string) {
@@ -97,12 +102,12 @@ export function simulateWorld(world: WorldMapData): Simulation {
     for (const original of origins) {
       if (original.foundedYear>year || active.has(original.id)) continue;
       const initial = original.polityType==='tribe' ? 120 : 350 + Math.round(rng()*500);
-      const pin = refreshPin({...original,eraId:'tribal_dawn',polityType:original.polityType==='tribe'?'tribe':'village',isCapital:false,scale:'town',population:initial});
+      const pin = refreshPin({...original,eraId:'tribal_dawn',polityType:original.polityType==='tribe'?'tribe':'village',isCapital:false,regionId:null,regionName:undefined,scale:'town',population:initial});
       active.set(pin.id,{pin,population:initial,technology:0,economy:{food:initial,ore:0,knowledge:0,wealth:0,shortage:0}});
       record(original.foundedYear,pin,'empire',`Основание: ${pin.name}`,`Возникло поселение с населением ${initial} жителей.`);
     }
     const current = [...active.values()];
-    const routes = routesFor(world,current);
+    const routes = routesFor(world,current).filter(r=>politics.canTrade(r.fromCityId,r.toCityId));
     const output = new Map<string,number>();
     for (const s of current) {
       const cell=ecology.get(s.pin.id);
@@ -130,10 +135,10 @@ export function simulateWorld(world: WorldMapData): Simulation {
       const capacity=origin.polityType==='tribe'?2500:origin.polityType==='village'?9000:origin.isCapital?160000:65000;
       const population=Math.max(30,Math.round(old.population*(1+0.075*(1-old.population/capacity)+links*0.008-shortage*0.18)));
       let next:WorldCityPin={...pin,eraId:era,population};
-      if(origin.polityType!=='tribe'&&origin.polityType!=='village'){
-        const mature=population>=1200&&year-origin.foundedYear>=100;
-        next={...next,polityType:mature?origin.polityType:'village',isCapital:mature&&origin.isCapital,scale:mature?origin.scale:'town'};
-        if(next.polityType!==pin.polityType)record(year,next,'empire',`Новый статус: ${pin.name}`,mature?'Рост населения позволил сформировать городские институты.':'Убыль населения привела к утрате городского статуса.');
+      if(origin.polityType!=='tribe'){
+        const mature=population>=(origin.polityType==='village'?2400:1200)&&year-origin.foundedYear>=100;
+        next={...next,polityType:mature?(pin.isCapital?pin.polityType:'city'):'village',scale:mature?origin.scale:'town'};
+        if((next.polityType==='village')!==(pin.polityType==='village'))record(year,next,'empire',`Новый статус: ${pin.name}`,mature?'Рост населения позволил сформировать городские институты.':'Убыль населения привела к утрате городского статуса.');
       }
       if (year>0 && era!==pin.eraId) record(year,next,'science',`Новая эпоха: ${pin.name}`,`Освоена технология эпохи «${availableEras[tier].shortName}».`);
       if (year>0 && shortage>0.08 && old.economy.shortage<=0.08) record(year,next,'rebellion',`Нехватка продовольствия в ${pin.name}`,`Дефицит ${Math.round(shortage*100)}% потребностей замедлил рост населения.`);
@@ -149,7 +154,25 @@ export function simulateWorld(world: WorldMapData): Simulation {
         knowledge:Math.round(tech*population/20),wealth:Math.round(old.economy.wealth*0.96+links*population*0.05),shortage};
       active.set(pin.id,{pin:{...refreshPin(next),economy},population,technology:tech,economy});
     }
-    frames.push({year,settlements:[...active.values()],routes});
+    // Migration transfers people, rather than creating population. Each source
+    // may move people along only one route in a historical step.
+    const moved=new Set<string>();
+    for(const route of routes){
+      const a=active.get(route.fromCityId)!,b=active.get(route.toCityId)!;
+      const [from,to]=a.economy.shortage>=b.economy.shortage?[a,b]:[b,a];
+      if(moved.has(from.pin.id)||from.economy.shortage-to.economy.shortage<0.08||from.population<100)continue;
+      const count=Math.min(from.population-30,Math.floor(from.population*Math.min(0.06,from.economy.shortage*0.20)));
+      if(count<5)continue;
+      moved.add(from.pin.id);
+      for(const [s,delta] of [[from,-count],[to,count]] as const){
+        const population=s.population+delta;
+        active.set(s.pin.id,{...s,population,pin:{...s.pin,population}});
+      }
+      if(count>=40)record(year,from.pin,'empire',`Переселение из ${from.pin.name}`,`${count} жителей переселились в ${to.pin.name} из-за нехватки пищи.`);
+    }
+    const political=politics.advance(year,[...active.values()],routes,record);
+    for(const s of political.settlements)active.set(s.pin.id,s);
+    frames.push({year,...political,routes:routes.filter(r=>politics.canTrade(r.fromCityId,r.toCityId))});
   }
   for(const place of world.greatPlaces){
     const add=(year:number,title:string,summary:string)=>{
@@ -166,26 +189,12 @@ export function simulateWorld(world: WorldMapData): Simulation {
 export function worldAtYear(base: WorldMapData, simulation: Simulation, year: number): WorldMapData {
   const frame=simulation.frames[Math.min(simulation.frames.length-1,Math.max(0,Math.floor(year/STEP_YEARS)))];
   const cities=frame.settlements.map(s=>s.pin);
-  const ids=new Set(cities.map(c=>c.id));
-  const regions=base.regions.flatMap(r=>{
-    const capital=cities.find(c=>c.regionId===r.id&&(c.isCapital||c.polityType==='city_state'));
-    return capital?[{...r,eraId:capital.eraId,ideology:capital.ideology,religion:capital.religion,heraldry:capital.heraldry}]:[];
-  });
-  const regionIds=new Set(regions.map(r=>r.id));
-  const capitals=new Map(cities.filter(p=>p.isCapital||p.polityType==='city_state').map(p=>[p.regionId,p]));
-  return {...base,cities:cities.map(c=>c.regionId!==null&&!regionIds.has(c.regionId)?{...c,regionId:null,regionName:undefined}:c),
-    regions,cells:base.cells.map(c=>{
-      if(!c.isLand)return c;
-      let owner:number|null=null,best=Infinity;
-      for(const region of regions){
-        if(region.continentId!==c.continentId)continue;
-        const capital=capitals.get(region.id);
-        const range=(region.polityType==='city_state'?140:420)*clamp(Math.sqrt((capital?.population??0)/20000),0.25,1.2);
-        const d=Math.hypot(c.x-region.center.x,c.y-region.center.y);
-        if(d<range&&d<best){best=d;owner=region.id;}
-      }
+  const owners=territorialOwners(base,cities);
+  return {...base,cities,regions:frame.regions,relations:frame.relations,
+    cells:base.cells.map((c,i)=>{
+      const owner=owners[i]<0?null:owners[i];
       return c.regionId===owner?c:{...c,regionId:owner};
     }),
-    tradeRoutes:frame.routes,alliances:base.alliances.map(a=>({...a,memberCityIds:a.memberCityIds.filter(id=>ids.has(id))})).filter(a=>a.memberCityIds.length>=2),
+    tradeRoutes:frame.routes,alliances:frame.alliances,
     greatPlaces:base.greatPlaces.filter(p=>p.builtYear<=year).map(p=>p.lostYear&&p.lostYear>year?{...p,status:'intact',statusLabel:'Сохранилось'}:p)};
 }
