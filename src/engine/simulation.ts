@@ -51,6 +51,7 @@ export function simulateWorld(world: WorldMapData): Simulation {
   const politics=new Politics(world);
   const tradeNetwork=new TradeNetwork(world);
   const frames: SimulationFrame[] = [];
+  const transitCenters=new Set<string>();
   const events: HistoryEvent[] = [];
   function record(year: number, pin: WorldCityPin | undefined, category: HistoryEvent['category'], title: string, summary: string) {
     const eraIndex = Math.min(eras.length-1, Math.floor(year/420));
@@ -77,11 +78,20 @@ export function simulateWorld(world: WorldMapData): Simulation {
     }
     const current = [...active.values()];
     const routes=tradeNetwork.routes(current,(a,b)=>politics.canTrade(a,b),(a,b)=>politics.tradeMultiplier(a,b));
-    const economies=runEconomy(current,routes,ecology,year);
+    const economies=runEconomy(current,routes,ecology,year,(a,b)=>politics.canTrade(a,b));
+    for(const route of routes)for(const shipment of route.shipments??[]){
+      const id=shipment.fromCityId;
+      if((shipment.leg??1)>1&&!transitCenters.has(id)){
+        transitCenters.add(id);const center=active.get(id)?.pin;
+        if(center)record(year,center,'alliance',`Транзитный узел: ${center.name}`,'Поселение впервые стало посредником в многоэтапной торговой поставке.');
+      }
+    }
     for (const old of current) {
       const {pin}=old;
       const economy=economies.get(pin.id)!;
       const shortage=economy.shortage;
+      if(economy.storage?.builtGranaries&&!old.economy.storage?.granaries)record(year,pin,'empire',`Зернохранилище: ${pin.name}`,'Первое общественное зернохранилище увеличило ёмкость продовольственных запасов.');
+      if(economy.storage?.builtWarehouses&&!old.economy.storage?.warehouses)record(year,pin,'empire',`Товарный склад: ${pin.name}`,'Построен первый склад для хранения промышленных и торговых ресурсов.');
       const links=routes.filter(r=>r.fromCityId===pin.id||r.toCityId===pin.id).length;
       const tech=clamp(old.technology+0.025+links*0.01+rng()*0.07-shortage*0.03,0,availableEras.length-1);
       const tier=Math.floor(tech);

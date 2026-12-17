@@ -193,7 +193,8 @@ export default function App() {
     const pin=world.cities.find(c=>c.id===config.id);
     if(pin)setConfig(pinToConfig(pin));
   },[world,canEdit,activeTab,config.id]);
-  const city = useMemo(() => generateCity(config), [config]);
+  const storagePlan=world.cities.find(c=>c.id===config.id)?.economy?.storage;
+  const city = useMemo(() => generateCity(config,storagePlan), [config,storagePlan]);
 
   const handleToggleLayer = (key: keyof LayerVisibility) => {
     setLayers((prev) => ({ ...prev, [key]: !prev[key] }));

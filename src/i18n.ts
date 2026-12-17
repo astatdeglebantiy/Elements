@@ -2,6 +2,25 @@ export type Language = "ru" | "en";
 let language: Language = "ru";
 export function setLanguage(value:Language){language=value;}
 const english:Record<string,string> = {
+  "Складское хозяйство": "Storage facilities",
+  "Зернохранилища": "Granaries",
+  "Зернохранилище": "Granary",
+  "Товарные склады": "Warehouses",
+  "Товарный склад": "Warehouse",
+  "Складской комплекс": "Storage complex",
+  "З": "G",
+  "С": "W",
+  "Зернохранилища увеличивают запас пищи и сокращают порчу; товарные склады увеличивают вместимость остальных ресурсов.": "Granaries increase food capacity and reduce spoilage; warehouses increase storage for other goods.",
+  "Строительство": "Construction",
+  "Госзакупки": "Public procurement",
+  "Переполнение": "Overflow",
+  "Порча": "Spoilage",
+  "Транзитные отправления": "Transit shipments",
+  "Транзит": "Transit",
+  "Государственные закупки": "Government procurement",
+  "Обеспеченность заказов": "Order fulfillment",
+  "ед.": "units",
+
   "Государственный бюджет": "State budget",
   "Начальный резерв": "Opening reserves",
   "Налоговые поступления": "Tax revenue",

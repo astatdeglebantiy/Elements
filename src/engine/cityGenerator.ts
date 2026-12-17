@@ -18,7 +18,8 @@ import { generateChronicle, mulberry32 } from './nameGenerator';
 import { generateHeraldry } from './heraldry';
 import { computeScienceProfile } from './scienceEngine';
 import { computeCityCausality } from './causalityEngine';
-import {constrainStreets,nearestWallPoint} from './streetGeometry';
+import type {StoragePlan,WorldCityPin} from '../types/world';
+import {constrainStreets,nearestWallPoint,insidePolygon} from './streetGeometry';
 
 const MAP_W = 1000;
 const MAP_H = 800;
@@ -126,7 +127,7 @@ function buildRegularPolygon(cx: number, cy: number, r: number, sides: number, r
   return pts;
 }
 
-export function generateCity(config: CityConfig): GeneratedCity {
+export function generateCity(config: CityConfig, storagePlan:StoragePlan|undefined=(config as Partial<WorldCityPin>).economy?.storage): GeneratedCity {
   const rng = mulberry32(config.seed);
   const scaleMeta = SCALES.find((s) => s.id === config.scale) || SCALES[1];
   const ideologyMeta = IDEOLOGIES.find((i) => i.id === config.ideology) || IDEOLOGIES[0];
@@ -2048,6 +2049,32 @@ export function generateCity(config: CityConfig): GeneratedCity {
       }
     }
     elemRings.push({ center: cityCenter, radius: cityRadius * 0.98 });
+  }
+
+  // Reuse actual safe building footprints rather than painting new structures
+  // on roads, rivers, sacred landmarks or defensive walls. Large storage estates
+  // may represent multiple facilities at this city-map scale.
+  if(storagePlan&&(storagePlan.granaries||storagePlan.warehouses)){
+    const candidates=blocks.flatMap(block=>block.buildings.map(building=>({block,building})))
+      .filter(({block,building})=>!building.isMonument&&!building.isSacred&&!['citadel','sacred','necropolis','garden','academy'].includes(block.zone)
+        &&building.polygon.every(p=>insidePolygon(p,block.polygon)&&!isInWater(p,3)&&walls.every(w=>nearestWallPoint(p,w.points).distance>(w.hasMoat?15:5))))
+      .sort((a,b)=>{const score=(v:typeof a)=>Number(['merchant','industrial','caravanserai','farmland','artisan'].includes(v.block.zone))*1000+polygonArea(v.building.polygon);return score(b)-score(a)||a.block.id.localeCompare(b.block.id);});
+    const total=storagePlan.granaries+storagePlan.warehouses;
+    const available=candidates.slice(0,total);
+    if(available.length===1&&storagePlan.granaries&&storagePlan.warehouses){
+      const b=available[0].building;b.storageKind='warehouse';b.storageUnits=total;b.storageGranaries=storagePlan.granaries;b.isRound=false;b.courtyard=undefined;b.heightTier=1;
+    }else if(available.length){
+      // Reserve one site per type when possible, then distribute remaining units.
+      const slots=available.length,granarySlots=storagePlan.granaries===0?0:storagePlan.warehouses===0?slots:Math.min(slots-1,Math.max(1,Math.round(slots*storagePlan.granaries/total)));
+      const allocate=(kind:'granary'|'warehouse',count:number,sites:typeof available)=>{
+        sites.forEach(({building},i)=>{
+          building.storageKind=kind;building.storageUnits=Math.floor(count/sites.length)+(i<count%sites.length?1:0);
+          building.isRound=false;building.courtyard=undefined;building.heightTier=1;
+        });
+      };
+      allocate('granary',storagePlan.granaries,available.slice(0,granarySlots));
+      allocate('warehouse',storagePlan.warehouses,available.slice(granarySlots));
+    }
   }
 
   const heraldry = generateHeraldry(

@@ -674,12 +674,12 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
                     if (b.isRound) {
                       const { cx, cy, r } = polygonCenterAndRadius(b.polygon);
                       return (
-                        <g key={`b_${blk.id}_${bIdx}`} data-map-info={`${b.isRound?"Круглая хижина":b.isSacred?"Сакральное здание":b.isMonument?"Монумент":"Здание"} · ${ZONE_NAMES[b.zone]} · высота ${b.heightTier}`}>
+                        <g key={`b_${blk.id}_${bIdx}`} data-map-info={b.storageKind?`${translate(b.storageGranaries?"Складской комплекс":b.storageKind==='granary'?"Зернохранилище":"Товарный склад")} · ${b.storageUnits??1}${b.storageGranaries?' · '+translate("Зернохранилища")+': '+b.storageGranaries:''}`:`${b.isRound?"Круглая хижина":b.isSacred?"Сакральное здание":b.isMonument?"Монумент":"Здание"} · ${ZONE_NAMES[b.zone]} · высота ${b.heightTier}`}>
                           <circle
                             cx={cx}
                             cy={cy}
                             r={r}
-                            fill={getBuildingFill(b.zone, themeId)}
+                            fill={b.storageKind?(b.storageKind==='granary'?'#B99860':'#88755E'):getBuildingFill(b.zone, themeId)}
                             fillOpacity={0.85}
                             stroke={theme.ink}
                             strokeOpacity={0.55}
@@ -690,16 +690,17 @@ export const CityMapCanvas: React.FC<CityMapCanvasProps> = ({
                       );
                     }
                     return (
-                      <g key={`b_${blk.id}_${bIdx}`} data-map-info={`${b.isRound?"Круглая хижина":b.isSacred?"Сакральное здание":b.isMonument?"Монумент":"Здание"} · ${ZONE_NAMES[b.zone]} · высота ${b.heightTier}`}>
+                      <g key={`b_${blk.id}_${bIdx}`} data-map-info={b.storageKind?`${translate(b.storageGranaries?"Складской комплекс":b.storageKind==='granary'?"Зернохранилище":"Товарный склад")} · ${b.storageUnits??1}${b.storageGranaries?' · '+translate("Зернохранилища")+': '+b.storageGranaries:''}`:`${b.isRound?"Круглая хижина":b.isSacred?"Сакральное здание":b.isMonument?"Монумент":"Здание"} · ${ZONE_NAMES[b.zone]} · высота ${b.heightTier}`}>
                         {themeId!=='blueprint'&&<polygon points={ptsToAttranslate(b.polygon.map(p=>({x:p.x+b.heightTier*.75,y:p.y+b.heightTier*.9})))} fill="#352918" opacity=".20" pointerEvents="none"/>}
                         <polygon
                           points={ptsToAttranslate(b.polygon)}
-                          fill={getBuildingFill(b.zone, themeId)}
+                          fill={b.storageKind?(b.storageKind==='granary'?'#B99860':'#88755E'):getBuildingFill(b.zone, themeId)}
                           fillOpacity={b.heightTier === 4 ? 0.95 : 0.88}
                           stroke={theme.ink}
                           strokeOpacity={0.45}
                           strokeWidth={b.isMonument ? 1.1 : 0.55}
                         />
+                        {b.storageKind&&(()=>{const {cx,cy,r}=polygonCenterAndRadius(b.polygon);return <g pointerEvents="none"><line x1={cx-r*.55} y1={cy} x2={cx+r*.55} y2={cy} stroke="#F4E6C9" strokeWidth="1.3"/><text x={cx} y={cy+2} textAnchor="middle" fontSize={Math.min(8,r)} fontWeight="bold" fill="#352918">{translate(b.storageKind==='granary'?'З':'С')}</text></g>;})()}
                         {b.courtyard && (
                           <polygon
                             points={ptsToAttranslate(b.courtyard)}

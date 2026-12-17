@@ -73,11 +73,15 @@ export function applyWorldEdits(world: WorldMapData, edits: WorldProject['edits'
     return r?{...c,isCapital:r.capitalCityId===c.id}:c.regionId!==null?{...c,regionId:null,regionName:undefined,isCapital:false,integration:undefined}:c;
   });
   const ownership=territorialOwners(world,cities);
+  // Remove the complete delivery if any of its intermediate or terminal
+  // settlements was removed in the sandbox, rather than leave orphan legs.
+  const invalidDeliveries=new Set((world.completedTrade??world.tradeRoutes).flatMap(r=>r.shipments??[]).filter(s=>![s.fromCityId,s.toCityId,s.originCityId??s.fromCityId,s.destinationCityId??s.toCityId].every(id=>ids.has(id))).map(s=>s.deliveryId).filter(Boolean));
+  const filterRoutes=(routes:WorldMapData['tradeRoutes'])=>routes.filter(r=>ids.has(r.fromCityId)&&ids.has(r.toCityId)).map(r=>({...r,shipments:r.shipments?.filter(s=>!invalidDeliveries.has(s.deliveryId))}));
   return {...world,cities,
     regions,relations:world.relations?.filter(r=>regionIds.has(r.fromRegionId)&&regionIds.has(r.toRegionId)),
     cells:world.cells.map((c,i)=>({...c,regionId:ownership[i]<0?null:ownership[i]})),
-    tradeRoutes:world.tradeRoutes.filter(r=>ids.has(r.fromCityId)&&ids.has(r.toCityId)),
-    completedTrade:world.completedTrade?.filter(r=>ids.has(r.fromCityId)&&ids.has(r.toCityId)),
+    tradeRoutes:filterRoutes(world.tradeRoutes),
+    completedTrade:world.completedTrade&&filterRoutes(world.completedTrade),
     alliances:world.alliances.map(a=>{
       const pair=world.relations?.find(r=>a.id===`diplomacy_${Math.min(r.fromRegionId,r.toRegionId)}:${Math.max(r.fromRegionId,r.toRegionId)}`);
       const memberCityIds=pair?regions.filter(r=>r.id===pair.fromRegionId||r.id===pair.toRegionId).flatMap(r=>r.capitalCityId?[r.capitalCityId]:[]):a.memberCityIds.filter(id=>ids.has(id));

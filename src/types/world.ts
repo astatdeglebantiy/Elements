@@ -231,15 +231,21 @@ export type ResourceId='food'|'timber'|'stone'|'ore'|'metal'|'cloth'|'tools';
 export interface ResourceAccount {
   opening:number; produced:number; demand:number; consumed:number; input:number;
   imported:number; exported:number; lost:number; stock:number; price:number;
+  construction?:number; publicUse?:number; capacity?:number; spoilage?:number; overflow?:number;
 }
-export interface TradeShipment {resource:ResourceId;fromCityId:string;toCityId:string;quantity:number;unitPrice:number}
+export interface TradeShipment {resource:ResourceId;fromCityId:string;toCityId:string;quantity:number;unitPrice:number;
+  deliveryId?:string; originCityId?:string; destinationCityId?:string; leg?:number; legs?:number;
+}
 export type LaborSector='farming'|'forestry'|'mining'|'crafts'|'logistics'|'services';
 export interface SettlementIntegration {regionId:number;since:number;level:number}
+export interface StoragePlan {granaries:number;warehouses:number;builtGranaries:number;builtWarehouses:number}
 export interface StateBudget {
+  procurementCost?:number; publicResources?:Partial<Record<ResourceId,number>>; supplyCoverage?:number;
   opening:number; taxes:number; administration:number; infrastructureSpending:number; militarySpending:number; closing:number;
   taxRate:number; infrastructure:number; readiness:number; serviceCoverage:number;
 }
 export interface SettlementEconomy {
+  storage?:StoragePlan;
   labor?:Record<LaborSector,number>;
   workforce?:number;
   taxPaid?:number;

@@ -221,7 +221,7 @@ test('multigood stocks, inputs and payments balance and trade follows terrain',(
         revenue+=e.tradeRevenue!;expense+=e.tradeExpense!;
         for(const r of RESOURCE_IDS){
           const v=a[r];assert.ok(Object.values(v).every(n=>Number.isSafeInteger(n)&&n>=0));
-          assert.equal(v.stock,v.opening+v.produced+v.imported-v.exported-v.consumed-v.input-v.lost);
+          assert.equal(v.stock,v.opening+v.produced+v.imported-v.exported-v.consumed-v.input-v.lost-(v.construction??0)-(v.publicUse??0));
           assert.ok(v.consumed<=v.demand);
           if(prev.has(s.pin.id))assert.equal(v.opening,prev.get(s.pin.id)!.resources![r].stock);
           importTotal[r]+=v.imported;exportTotal[r]+=v.exported;
@@ -461,4 +461,73 @@ test('fiscal priorities affect spending, labor allocation and treaty lifecycle',
  const c=w.cities.find(c=>c.regionId!==null)!;
  const economy=renderToStaticMarkup(React.createElement(EconomyPanel,{economy:c.economy,routes:w.completedTrade!,cityId:c.id,cities:w.cities}));
  assert.match(economy,/Рабочая сила/);assert.match(economy,/Налоги в бюджет/);
+});
+
+import {clearTrade,type TradingMarket} from '../src/engine/logistics';
+import {GRANARY_CAPACITY,WAREHOUSE_CAPACITY} from '../src/engine/storage';
+import type {ResourceAccount,ResourceId,WorldTradeRoute} from '../src/types/world';
+test('multi-hop cargo respects capacity, embargo, accounts and transit payments',()=>{
+ const market=(stock:number,need:number,wealth:number):TradingMarket=>{
+  const a:ResourceAccount={opening:stock,produced:0,demand:need,consumed:0,input:0,imported:0,exported:0,lost:0,stock,price:2};
+  return {accounts:Object.fromEntries(RESOURCE_IDS.map(r=>[r,{...a}])) as Record<ResourceId,ResourceAccount>,wealth,revenue:0,expense:0};
+ };
+ const route=(id:string,from:string,to:string,cap:number):WorldTradeRoute=>({id,name:id,fromCityId:from,toCityId:to,capacity:cap,shipments:[],goods:'',color:'',isMaritime:false,blockedByIsolation:false});
+ const a=market(100,10,0),b=market(0,0,0),c=market(0,80,100);
+ const routes=[route('ab','a','b',30),route('bc','b','c',20)];
+ clearTrade(new Map([['a',a],['b',b],['c',c]]),routes,['food'],()=>2);
+ assert.equal(a.accounts.food.stock,80);assert.equal(b.accounts.food.stock,0);assert.equal(c.accounts.food.stock,20);
+ assert.equal(a.wealth,40);assert.equal(b.wealth,20);assert.equal(c.wealth,40);
+ assert.equal(routes[0].shipments![0].legs,2);assert.equal(routes[1].shipments![0].leg,2);
+ assert.equal(routes[0].shipments![0].deliveryId,routes[1].shipments![0].deliveryId);
+ const denied=[route('ab','a','b',30),route('bc','b','c',20)];
+ clearTrade(new Map([['a',market(100,10,0)],['b',market(0,0,0)],['c',market(0,80,100)]]),denied,['food'],()=>2,(from,to)=>!(from==='a'&&to==='c'));
+ assert.ok(denied.every(r=>!r.shipments?.length));
+});
+test('persistent storage, public procurement and multi-leg deliveries agree with resource and payment ledgers',()=>{
+ let storageCount=0,physicalProcurement=0,multi=0;
+ for(const landform of ['terra','archipelago'] as const){
+  const base=generateWorld(3084,{size:2,landform}),sim=simulateWorld(base);
+  const previous=new Map<string,NonNullable<import('../src/types/world').SettlementEconomy['storage']>>();
+  for(const f of sim.frames){
+   const deliveries=new Map<string,import('../src/types/world').TradeShipment[]>();
+   for(const route of f.completedTrade)for(const s of route.shipments??[]){
+    assert.ok([route.fromCityId,route.toCityId].includes(s.fromCityId)&&[route.fromCityId,route.toCityId].includes(s.toCityId)&&s.fromCityId!==s.toCityId);
+    assert.ok(s.deliveryId);const arr=deliveries.get(s.deliveryId!)??[];arr.push(s);deliveries.set(s.deliveryId!,arr);
+   }
+   for(const legs of deliveries.values()){
+    legs.sort((a,b)=>a.leg!-b.leg!);assert.equal(legs.length,legs[0].legs);
+    assert.equal(legs[0].fromCityId,legs[0].originCityId);assert.equal(legs.at(-1)!.toCityId,legs[0].destinationCityId);
+    for(let i=0;i<legs.length;i++){assert.equal(legs[i].leg,i+1);assert.equal(legs[i].quantity,legs[0].quantity);if(i){assert.equal(legs[i].fromCityId,legs[i-1].toCityId);assert.equal(legs[i].unitPrice,legs[i-1].unitPrice+1);}}
+    if(legs.length>1)multi++;
+   }
+   for(const s of f.settlements){
+    const plan=s.economy.storage!,prev=previous.get(s.pin.id),a=s.economy.resources!;
+    assert.equal(plan.granaries,(prev?.granaries??0)+plan.builtGranaries);assert.equal(plan.warehouses,(prev?.warehouses??0)+plan.builtWarehouses);
+    assert.equal(a.timber.construction??0,plan.builtGranaries*55+plan.builtWarehouses*70);
+    assert.equal(a.stone.construction??0,plan.builtGranaries*35+plan.builtWarehouses*50);
+    assert.equal(a.tools.construction??0,plan.builtGranaries*3+plan.builtWarehouses*4);
+    assert.ok(a.food.capacity!>=plan.granaries*GRANARY_CAPACITY);
+    assert.ok(RESOURCE_IDS.every(r=>a[r].stock<=a[r].capacity!&&a[r].lost===(a[r].overflow??0)+(a[r].spoilage??0)));
+    storageCount+=plan.builtGranaries+plan.builtWarehouses;previous.set(s.pin.id,plan);
+   }
+   for(const country of f.regions){
+    const b=country.budget!,members=f.settlements.filter(s=>s.pin.regionId===country.id);
+    let cost=0;
+    for(const r of RESOURCE_IDS){
+     const actual=members.reduce((n,s)=>n+(s.economy.resources![r].publicUse??0),0);
+     assert.equal(actual,b.publicResources?.[r]??0);
+     cost+=members.reduce((n,s)=>n+(s.economy.resources![r].publicUse??0)*s.economy.resources![r].price,0);
+    }
+    assert.equal(b.procurementCost,cost);assert.ok(cost<=b.administration+b.infrastructureSpending+b.militarySpending);physicalProcurement+=cost;
+   }
+  }
+  const w=worldAtYear(base,sim,FINAL_YEAR);
+  for(const pin of w.cities.filter(c=>c.economy?.storage&&(c.economy.storage.granaries+c.economy.storage.warehouses)>0).slice(0,25)){
+   const city=generateCity({...pin,populationOverride:pin.population});
+   const buildings=city.blocks.flatMap(b=>b.buildings).filter(b=>b.storageKind);
+   assert.equal(buildings.reduce((n,b)=>n+(b.storageUnits??0),0),pin.economy!.storage!.granaries+pin.economy!.storage!.warehouses);
+  }
+  assert.ok(sim.chronicle.events.some(e=>e.title.startsWith('Транзитный узел:'))&&sim.chronicle.events.some(e=>e.title.startsWith('Зернохранилище:')));
+ }
+ assert.ok(storageCount>0&&physicalProcurement>0&&multi>0);
 });

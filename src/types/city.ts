@@ -250,6 +250,9 @@ export type BlockZone =
   | 'farmland';
 
 export interface BuildingFootprint {
+  storageKind?: 'granary' | 'warehouse';
+  storageUnits?: number;
+  storageGranaries?:number; // mixed estate when only one site can be shown
   polygon: Point2D[];
   zone: BlockZone;
   heightTier: 1 | 2 | 3 | 4;
