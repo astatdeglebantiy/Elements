@@ -50,7 +50,7 @@ export function applyWorldEdits(world: WorldMapData, edits: WorldProject['edits'
   });
   for(const [id,edit] of Object.entries(edits)){
     if(!edit||world.cities.some(c=>c.id===id)) continue;
-    const land=world.cells.filter(c=>c.isLand);
+    const land=world.cells.filter(c=>c.isLand&&(!c.elementalSourceId||c.biome===`elemental_${edit.elementalId}`));
     if(!land.length) continue;
     const candidates=land.filter(c=>cities.every(p=>Math.hypot(p.pos.x-c.x,p.pos.y-c.y)>85));
     const pool=candidates.length?candidates:land;

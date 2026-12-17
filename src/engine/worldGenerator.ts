@@ -253,6 +253,10 @@ export function generateWorld(seed: number, settings: WorldSettings = DEFAULT_WO
       continent.separationCause=settings.landform==='archipelago'?'Морские проливы между островными цепями.':'Широкие океанические пространства.';
     }
   }
+  const continentNames=['Астэрра','Вальмир','Кейран','Орисса','Таласса','Нивар','Соларин','Эйдель','Морава','Арден','Иллион','Веспера','Намар','Сильван','Каледон','Искар','Рован','Эридан','Люмен','Теронис','Альвера','Дракен'];
+  const geographicRng=mulberry32(seed^0x7c4ea1);
+  const chosenNames=shuffleWithRng(continentNames,geographicRng);
+  continents.forEach((c,i)=>{c.name=chosenNames[i];c.label=c.name;});
   const dx = WORLD_W / WORLD_COLS;
   const dy = WORLD_H / WORLD_ROWS;
 
@@ -363,12 +367,29 @@ export function generateWorld(seed: number, settings: WorldSettings = DEFAULT_WO
     if(t<0.16)cell.biome='ice_sheet';
     else if(t<0.29)cell.biome='ice_tundra';
     else if(e>0.70)cell.biome=t<0.42?'alpine':'montane_forest';
-    else if(t<0.44)cell.biome=m<0.30?'cold_desert':m<0.43?'steppe':'boreal_taiga';
-    else if(t<0.72)cell.biome=m<0.24?'cold_desert':m<0.36?'steppe':m<0.45?'mediterranean':m<0.56?'temperate_grassland':m<0.75?'temperate_forest':'temperate_rainforest';
-    else cell.biome=m<0.29?'hot_desert':m<0.48?'savanna':m<0.66?'tropical_dry_forest':'tropical_rainforest';
-    if(e<0.47&&m>0.74&&t>0.35)cell.biome='wetland';
+    else if(t<0.44)cell.biome=m<0.30?'cold_desert':m<0.43?'steppe':m>.80?'boreal_bog':'boreal_taiga';
+    else if(t<0.72)cell.biome=m<0.24?'cold_desert':m<0.36?'steppe':m<0.41?'chaparral':m<0.45?'mediterranean':m<0.56?'temperate_grassland':m<0.75?'temperate_forest':'temperate_rainforest';
+    else cell.biome=m<0.16?'dunes':m<0.29?'hot_desert':m<0.48?'savanna':m<0.66?'tropical_dry_forest':'tropical_rainforest';
+    if(e<0.45&&m>0.72&&t>0.35)cell.biome='salt_marsh';
+    else if(e<0.47&&m>0.74&&t>0.35)cell.biome='wetland';
+    else if(e<0.44&&m<0.40)cell.biome='rocky_coast';
   }
 
+  // Elemental land sources exist before societies and resist outside settlement.
+  for(const node of uniqueNodes){
+    const zone=terrainField(node.pos.x/WORLD_W,node.pos.y/WORLD_H).zone;
+    const radius=75+node.intensity*45;
+    for(const cell of rawCells){
+      if(cell.isLand&&cell.continentId===zone&&Math.hypot(cell.x-node.pos.x,cell.y-node.pos.y)<radius*(0.75+fractal(cell.x/90,cell.y/90,seed+19,2)*0.5)){
+        cell.biome=`elemental_${node.elementalId}`;
+        cell.elementalSourceId=node.id;
+      }
+    }
+  }
+  for(const continent of continents){
+    const land=rawCells.filter(c=>c.isLand&&c.continentId===continent.id);
+    if(land.length)continent.center={x:land.reduce((n,c)=>n+c.x,0)/land.length,y:land.reduce((n,c)=>n+c.y,0)/land.length};
+  }
   // Generate 16 Rivers
   const rivers: Point2D[][] = [];
   const highCells = rawCells.filter((c) => c.isLand && c.elevation > 0.62);
@@ -406,7 +427,7 @@ export function generateWorld(seed: number, settings: WorldSettings = DEFAULT_WO
   }
 
   const finalLand = rawCells.filter(
-    (c) => c.isLand && c.x > 95 && c.x < WORLD_W - 95 && c.y > 85 && c.y < WORLD_H - 85
+    (c) => c.isLand && !c.elementalSourceId && c.x > 95 && c.x < WORLD_W - 95 && c.y > 85 && c.y < WORLD_H - 85
   );
 
   // Track counters so manifested concepts get well-distributed coverage across cities!
@@ -441,9 +462,9 @@ export function generateWorld(seed: number, settings: WorldSettings = DEFAULT_WO
       continents.find((ct) => ct.id === cell.continentId) || continents[0];
 
     const race =
-      region && rng() > 0.45
+      (cell.elementalSourceId?manifestedRaces.find(r=>r.preferredElementals.includes(cell.biome.slice(10))):undefined) ?? (region && rng() > 0.45
         ? manifestedRaces.find((r) => r.id === region.raceId) || manifestedRaces[raceRoll++ % manifestedRaces.length]
-        : manifestedRaces[raceRoll++ % manifestedRaces.length];
+        : manifestedRaces[raceRoll++ % manifestedRaces.length]);
     const secCandidates = manifestedRaces.filter((r) => r.id !== race.id);
     const secondaryRace =
       rng() > 0.52 && secCandidates.length > 0 ? pick(secCandidates) : undefined;
@@ -487,6 +508,7 @@ export function generateWorld(seed: number, settings: WorldSettings = DEFAULT_WO
         ? continent.dominantElementalIds
         : manifestedElementalIds;
     const elementalId =
+      cell.elementalSourceId?cell.biome.slice(10):
       region && rng() > 0.48
         ? region.elementalId
         : rng() > 0.35
@@ -761,21 +783,11 @@ export function generateWorld(seed: number, settings: WorldSettings = DEFAULT_WO
     cities.push(buildSettlement(`wtribe_${tr}`, tCell, 'tribe', null, false, 100 + tr));
   }
 
-  // Rare elemental biomes form around springs AND settlements sharing the elemental tradition.
-  // Radius and count are bounded so mundane climate remains dominant.
   for(const node of uniqueNodes){
-    const zone=terrainField(node.pos.x/WORLD_W,node.pos.y/WORLD_H).zone;
-    const local=cities.filter(c=>c.continentId===zone&&(
-      c.elementalId===node.elementalId||RACES.find(r=>r.id===c.raceId)?.preferredElementals.includes(node.elementalId)))
-      .sort((a,b)=>Math.hypot(a.pos.x-node.pos.x,a.pos.y-node.pos.y)-Math.hypot(b.pos.x-node.pos.x,b.pos.y-node.pos.y))[0];
-    if(!local)continue;
-    const element=getElemental(node.elementalId);
-    const center=node.pos;
-    const radius=75+node.intensity*45;
-    for(const cell of rawCells){
-      if(cell.isLand&&cell.continentId===local.continentId&&Math.hypot(cell.x-center.x,cell.y-center.y)<radius*(0.75+fractal(cell.x/90,cell.y/90,seed+19,2)*0.5)){
-        cell.biome=`elemental_${element.id}`;
-      }
+    const local=rawCells.filter(c=>c.elementalSourceId===node.id);
+    if(local.length&&rng()<.55&&manifestedRaces.some(r=>r.preferredElementals.includes(node.elementalId))){
+      const cell=local[Math.floor(rng()*local.length)];
+      cities.push(buildSettlement(`source_${node.id}`,cell,'tribe',null,false,400+cities.length));
     }
   }
   // Settlement biome follows its actual environment.

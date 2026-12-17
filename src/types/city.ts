@@ -18,7 +18,13 @@ export type IdeologyId =
   | 'hive_collectivism'
   | 'shadow_syndicate'
   | 'chronocracy'
-  | 'ecocracy';
+  | 'ecocracy'
+  | 'federalism'
+  | 'meritocracy'
+  | 'lotocracy'
+  | 'pastoralism'
+  | 'hydrocracy'
+  | 'archivism';
 
 export type ReligionId =
   | 'solar'
@@ -38,7 +44,13 @@ export type ReligionId =
   | 'harmony_dualism'
   | 'dream_cult'
   | 'bio_bloom'
-  | 'luck_pantheon';
+  | 'luck_pantheon'
+  | 'ancestor_veneration'
+  | 'river_covenant'
+  | 'moon_cycle'
+  | 'earth_mother'
+  | 'silent_path'
+  | 'storm_rite';
 
 export type TraditionId =
   | 'guilds'
@@ -60,7 +72,13 @@ export type TraditionId =
   | 'alchemy_gardens'
   | 'harbor_chains'
   | 'oracle_wells'
-  | 'portal_arches';
+  | 'portal_arches'
+  | 'seed_banks'
+  | 'public_libraries'
+  | 'flood_levees'
+  | 'guest_right'
+  | 'winter_stores'
+  | 'water_councils';
 
 export type TerrainId =
   | 'river_valley'
@@ -81,7 +99,11 @@ export type EraId =
   | 'arcane_renaissance'
   | 'steam_clockwork'
   | 'astral_technomagic'
-  | 'cosmic_mythic';
+  | 'cosmic_mythic'
+  | 'iron_age'
+  | 'sail_age'
+  | 'electric_age'
+  | 'network_age';
 
 export type MapThemeId = 'parchment' | 'blueprint' | 'atlas';
 

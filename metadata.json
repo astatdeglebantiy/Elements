@@ -1,6 +1,1 @@
-{
-  "name": "Атлас Градостроя",
-  "description": "Процедурный генератор городов и исторических карт, форма которых определяется идеологией, религией и культурными традициями.",
-  "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
-}
+{"name":"Elements","description":"Procedural fantasy world and settlement generator","requestFramePermissions":[]}

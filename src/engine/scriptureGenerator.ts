@@ -1,7 +1,7 @@
 import { ReligionId } from '../types/city';
 import { SacredBook, SacredChapter, SacredVerse, WorldMapData } from '../types/world';
 import { getElemental } from '../data/elementals';
-import { RACES } from '../data/doctrines';
+import { RACES, RELIGIONS } from '../data/doctrines';
 import { mulberry32 } from './nameGenerator';
 
 interface ScriptureBlueprint {
@@ -27,7 +27,7 @@ interface ScriptCtx {
   urbanTrait: string;
 }
 
-const BLUEPRINTS: Record<ReligionId, ScriptureBlueprint[]> = {
+const BLUEPRINTS: Partial<Record<ReligionId, ScriptureBlueprint[]>> = {
   solar: [
     {
       bookType: 'cosmogony',
@@ -1287,7 +1287,22 @@ export function generateSacredBooks(
       .replace(/\{cityName\}/g, ctx.cityName)
       .replace(/\{elemMain\}/g, ctx.elemMain);
 
-  const blueprints = BLUEPRINTS[religion] || BLUEPRINTS.solar;
+  const themes:Partial<Record<ReligionId,[string,string,string]>>={
+    ancestor_veneration:['Книга родовой памяти','Сохраняй имена ушедших и принимай наследство с ответственностью.','Родовые святилища и места памяти.'],
+    river_covenant:['Свиток течений','Воду дели справедливо; чистый исток принадлежит всем.','Святилища у переправ и водных источников.'],
+    moon_cycle:['Лунный календарь','Наблюдай смену лун и назначай праздники по их циклам.','Обсерватории и круглые священные дворы.'],
+    earth_mother:['Песнь плодородной земли','Возвращай почве то, что взял; не истощай поля.','Сады, общественные поля и земляные алтари.'],
+    silent_path:['Книга безмолвия','Храни тишину и оставляй каждому место для созерцания.','Уединённые дворы и сады.'],
+    storm_rite:['Завет грозовых ветров','Уважай бурю, защищай путников, следи за небом.','Открытые площади и наблюдательные башни.'],
+  };
+  const theme=themes[religion];
+  const blueprints = BLUEPRINTS[religion] ?? (theme?[{
+    bookType:'canon' as const,bookTypeLabel:'Священный свод',titleTemplate:theme[0],
+    subtitleTemplate:RELIGIONS.find(r=>r.id===religion)?.name??'',chapters:[
+      {title:'О завете',epigraph:theme[1],verses:[{text:(c:ScriptCtx)=>`В земле ${c.worldName} народ ${c.racePlural} почитал исток ${c.elemMain}.`},{text:()=>theme[1]}]},
+      {title:'О поселениях',epigraph:theme[2],verses:[{text:(c:ScriptCtx)=>`Пусть ${c.cityName} соблюдает завет общины.`,scholia:()=>theme[2]}]},
+    ]
+  }]:BLUEPRINTS.solar!);
 
   const extraClosingPool = [
     `И свидетели из народа «${ctx.racePlural}» записали эти слова в летопись ${ctx.worldName}, скрепив печатью стихии «${ctx.elemMain}».`,

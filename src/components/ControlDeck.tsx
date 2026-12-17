@@ -1,3 +1,4 @@
+import {tr as translate} from "../i18n";
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AnthemStyleId,
@@ -222,7 +223,7 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({
           <input
             readOnly={!editable}
             type="text"
-            value={config.name}
+            value={translate(config.name)}
             disabled={!editable}
             onChange={(e) => updateField('name', e.target.value)}
             aria-label="Название поселения"
@@ -250,23 +251,23 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({
           </button>
         </div>
 
-        </>:<div className="flex justify-between items-center gap-2"><h2 className="font-display text-xl font-semibold">{config.name}</h2><span className="text-xs text-[#6B5A42]">#{config.seed}</span></div>}
+        </>:<div className="flex justify-between items-center gap-2"><h2 className="font-display text-xl font-semibold">{translate(config.name)}</h2><span className="text-xs text-[#6B5A42]">#{config.seed}</span></div>}
         {/* Key Metrics Strip */}
         <div className="grid grid-cols-3 gap-2 pt-2.5 mt-2.5 border-t border-[#E0CFA8]">
           <div>
-            <div className="text-[11px] text-[#6B5A42]">Население</div>
+            <div className="text-[11px] text-[#6B5A42]">{translate("Население")}</div>
             <div className="text-sm font-semibold font-mono-tabular text-[#1B1610]">
               {city.metrics.population.toLocaleString('ru-RU')}
             </div>
           </div>
           <div>
-            <div className="text-[11px] text-[#6B5A42]">Кварталы</div>
+            <div className="text-[11px] text-[#6B5A42]">{translate("Кварталы")}</div>
             <div className="text-sm font-semibold font-mono-tabular text-[#1B1610]">
               {city.metrics.districtsCount}
             </div>
           </div>
           <div>
-            <div className="text-[11px] text-[#6B5A42]">Грамотность</div>
+            <div className="text-[11px] text-[#6B5A42]">{translate("Грамотность")}</div>
             <div className="text-sm font-semibold font-mono-tabular text-[#1B1610]">
               {city.science.literacyPercent}%
             </div>
@@ -274,7 +275,7 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({
         </div>
       </div>
 
-      {!editable&&<p className="mx-4 mt-2 text-xs text-[#6B5A42]">Режим чтения: параметры поселения зафиксированы.</p>}
+      {!editable&&<p className="mx-4 mt-2 text-xs text-[#6B5A42]">{translate("Режим чтения: параметры поселения зафиксированы.")}</p>}
       {/* Section Tabs */}
       <div className="grid grid-cols-3 gap-1 p-1 mx-3 mt-3 bg-[#EDE2C9] rounded-lg border border-[#D9C79E]">
         {(
@@ -309,7 +310,7 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({
           ['Эпоха',activeEra.name,activeEra.desc],['Раса',activeRace.name,activeRace.synergyTrait],
           ['Идеология',activeIdeology.name,activeIdeology.mapEffect],['Религия',activeReligion.name,activeReligion.mapEffect],
           ['Стихия',activeElemental.nameRu,activeElemental.urbanTrait]
-        ].map(([label,name,desc])=><section key={label}><div className="text-xs text-[#6B5A42]">{label}</div><h3 className="font-semibold">{name}</h3><p className="text-xs leading-relaxed">{desc}</p></section>)}<section><h3 className="font-semibold text-sm">Традиции</h3><ul className="space-y-1 text-xs">{TRADITIONS.filter(t=>config.traditions.includes(t.id)).map(t=><li key={t.id}>{t.name}</li>)}</ul></section>{config.secondaryRaceId&&<p className="text-xs">Союзный народ: {RACES.find(r=>r.id===config.secondaryRaceId)?.name}</p>}</div>}
+        ].map(([label,name,desc])=><section key={label}><div className="text-xs text-[#6B5A42]">{label}</div><h3 className="font-semibold">{name}</h3><p className="text-xs leading-relaxed">{desc}</p></section>)}<section><h3 className="font-semibold text-sm">{translate("Традиции")}</h3><ul className="space-y-1 text-xs">{TRADITIONS.filter(t=>config.traditions.includes(t.id)).map(t=><li key={t.id}>{translate(t.name)}</li>)}</ul></section>{config.secondaryRaceId&&<p className="text-xs">Союзный народ: {RACES.find(r=>r.id===config.secondaryRaceId)?.name}</p>}</div>}
         {activeTab === 'doctrines' && editable && (
           <>
             {/* 01. Polity Type */}
@@ -366,7 +367,7 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({
                           : 'bg-[#F5ECD7] border-[#DCCB9E] text-[#1B1610] hover:bg-[#EDE0C4]'
                       }`}
                     >
-                      <div className="truncate">{er.shortName}</div>
+                      <div className="truncate">{translate(er.shortName)}</div>
                     </button>
                   );
                 })}
@@ -389,7 +390,7 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <div>
                   <label htmlFor="race-main" className="block text-[11px] text-[#6B5A42] mb-1">
-                    Основная раса
+                    {translate("Основная раса")}
                   </label>
                   <select
                     id="race-main"
@@ -400,14 +401,14 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({
                   >
                     {RACES.map((r) => (
                       <option key={r.id} value={r.id}>
-                        {r.name}
+                        {translate(r.name)}
                       </option>
                     ))}
                   </select>
                 </div>
                 <div>
                   <label htmlFor="race-sec" className="block text-[11px] text-[#6B5A42] mb-1">
-                    Союзная община
+                    {translate("Союзная община")}
                   </label>
                   <select
                     id="race-sec"
@@ -418,17 +419,17 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({
                     }
                     className="w-full min-h-[42px] sm:min-h-[36px] px-2.5 py-1.5 text-xs font-medium bg-[#F5ECD7] border border-[#CBB68B] rounded-lg text-[#1B1610]"
                   >
-                    <option value="">Без второй расы</option>
+                    <option value="">{translate("Без второй расы")}</option>
                     {RACES.filter((r) => r.id !== config.raceId).map((r) => (
                       <option key={r.id} value={r.id}>
-                        {r.pluralName}
+                        {translate(r.pluralName)}
                       </option>
                     ))}
                   </select>
                 </div>
               </div>
               <p className="mt-2 text-xs leading-relaxed text-[#5C4B35]">
-                <strong className="text-[#1B1610] font-medium">{activeRace.name}:</strong>{' '}
+                <strong className="text-[#1B1610] font-medium">{translate(activeRace.name)}:</strong>{' '}
                 {activeRace.synergyTrait}{' '}
                 {onNavigate && (
                   <CrossLink
@@ -482,13 +483,13 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({
                           : 'bg-[#F5ECD7] border-[#DCCB9E] text-[#1B1610] hover:bg-[#EDE0C4]'
                       }`}
                     >
-                      <div className="truncate">{item.shortName}</div>
+                      <div className="truncate">{translate(item.shortName)}</div>
                     </button>
                   );
                 })}
               </div>
               <p className="mt-2 text-xs leading-relaxed text-[#5C4B35]">
-                <strong className="text-[#1B1610] font-medium">{activeIdeology.name}:</strong>{' '}
+                <strong className="text-[#1B1610] font-medium">{translate(activeIdeology.name)}:</strong>{' '}
                 {activeIdeology.mapEffect}
               </p>
             </section>
@@ -534,13 +535,13 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({
                           : 'bg-[#F5ECD7] border-[#DCCB9E] text-[#1B1610] hover:bg-[#EDE0C4]'
                       }`}
                     >
-                      <div className="truncate">{item.shortName}</div>
+                      <div className="truncate">{translate(item.shortName)}</div>
                     </button>
                   );
                 })}
               </div>
               <p className="mt-2 text-xs leading-relaxed text-[#5C4B35]">
-                <strong className="text-[#1B1610] font-medium">{activeReligion.name}:</strong>{' '}
+                <strong className="text-[#1B1610] font-medium">{translate(activeReligion.name)}:</strong>{' '}
                 {activeReligion.mapEffect}
               </p>
             </section>
@@ -572,7 +573,7 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({
                           : 'bg-[#F5ECD7] border-[#DCCB9E] text-[#1B1610] hover:bg-[#EDE0C4]'
                       }`}
                     >
-                      <div className="truncate">{item.shortName}</div>
+                      <div className="truncate">{translate(item.shortName)}</div>
                     </button>
                   );
                 })}
@@ -606,10 +607,10 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({
                   aria-label="Семейство стихий"
                   className="min-h-[38px] sm:min-h-[32px] px-2 py-1 text-xs bg-[#F5ECD7] border border-[#CBB68B] rounded-lg text-[#1B1610]"
                 >
-                  <option value="all">Все</option>
+                  <option value="all">{translate("Все")}</option>
                   {ELEMENTAL_CATEGORIES.map((cat) => (
                     <option key={cat.id} value={cat.id}>
-                      {cat.name}
+                      {translate(cat.name)}
                     </option>
                   ))}
                 </select>
@@ -634,7 +635,7 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({
                         className="w-2 h-2 rounded-xs shrink-0"
                         style={{ backgroundColor: el.color }}
                       />
-                      <span className="truncate">{el.nameRu}</span>
+                      <span className="truncate">{translate(el.nameRu)}</span>
                     </button>
                   );
                 })}
@@ -642,7 +643,7 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({
 
               <p className="mt-2 text-xs leading-relaxed text-[#5C4B35]">
                 <strong className="text-[#1B1610] font-medium">
-                  {activeElemental.nameRu} ({activeElemental.nameEn}):
+                  {translate(activeElemental.nameRu)} ({activeElemental.nameEn}):
                 </strong>{' '}
                 {activeElemental.urbanTrait}{' '}
                 {onNavigate && (
@@ -783,10 +784,10 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({
                   >
                     <div className="font-semibold text-[#9A3412]">{cf.title}</div>
                     <p className="text-[#3B2F21]">
-                      <strong>Причина:</strong> {cf.trigger}.
+                      <strong>{translate("Причина:")}</strong> {cf.trigger}.
                     </p>
                     <p className="text-[#3B2F21]">
-                      <strong>Следствие:</strong> {cf.effect}
+                      <strong>{translate("Следствие:")}</strong> {cf.effect}
                     </p>
                     <div className="text-[11px] font-medium text-[#0F766E]">
                       На карте: {cf.mapEffect}
@@ -825,21 +826,21 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({
             {/* Heraldry: Coat of Arms + Flag */}
             <section className="space-y-3">
               <div className="flex items-baseline justify-between">
-                <h3 className="text-sm font-semibold text-[#1B1610]">Герб и Знамя</h3>
+                <h3 className="text-sm font-semibold text-[#1B1610]">{translate("Герб и Знамя")}</h3>
                 <span className="text-[11px] text-[#6B5A42]">процедурная геральдика</span>
               </div>
               <div className="flex items-center justify-around gap-4 p-4 rounded-xl bg-[#F3E9D2] border border-[#DECBA1]">
                 <div className="flex flex-col items-center gap-1.5">
                   <HeraldryEmblem spec={city.heraldry} variant="shield" size={74} />
-                  <span className="text-[11px] font-medium text-[#5C4B35]">Гербовый щит</span>
+                  <span className="text-[11px] font-medium text-[#5C4B35]">{translate("Гербовый щит")}</span>
                 </div>
                 <div className="flex flex-col items-center gap-1.5">
                   <HeraldryEmblem spec={city.heraldry} variant="flag" size={64} />
-                  <span className="text-[11px] font-medium text-[#5C4B35]">Стяг политии</span>
+                  <span className="text-[11px] font-medium text-[#5C4B35]">{translate("Стяг политии")}</span>
                 </div>
               </div>
               <p className="text-xs leading-relaxed text-[#5C4B35]">
-                Цвета щита и стяга рождены стихией «{activeElemental.nameRu}», форма щита — статусом «{POLITY_LABELS[config.polityType].name}», а символ отражает идеологию «{activeIdeology.shortName}» и веру «{activeReligion.shortName}».
+                Цвета щита и стяга рождены стихией «{translate(activeElemental.nameRu)}», форма щита — статусом «{POLITY_LABELS[config.polityType].name}», а символ отражает идеологию «{translate(activeIdeology.shortName)}» и веру «{translate(activeReligion.shortName)}».
               </p>
             </section>
 
@@ -850,7 +851,7 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-semibold text-[#1B1610] flex items-center gap-1.5">
                   <GraduationCap className="w-4 h-4 text-[#854D0E]" />
-                  Наука и просвещение
+                  {translate("Наука и просвещение")}
                 </h3>
                 <span className="text-xs font-mono-tabular font-semibold text-[#854D0E]">
                   {city.science.literacyPercent}% грам.
@@ -867,7 +868,7 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({
                     : `Ограничение: ${city.science.levelLabel}`}
                 </div>
                 <div className="text-[#3B2F21]">
-                  <strong>Направление:</strong> {city.science.primaryField}
+                  <strong>{translate("Направление:")}</strong> {city.science.primaryField}
                 </div>
                 <p className="text-[#5C4B35] leading-relaxed pt-1">
                   {city.science.discoveryNote}
@@ -882,7 +883,7 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-semibold text-[#1B1610] flex items-center gap-1.5">
                   <Music className="w-4 h-4 text-[#854D0E]" />
-                  Симфония гимна (стиль Spore)
+                  {translate("Симфония гимна (стиль Spore)")}
                 </h3>
                 <span className="text-xs font-mono-tabular text-[#6B5A42]">
                   {anthem.bpm} уд/мин
@@ -914,7 +915,7 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({
                             : 'bg-[#FAF6EC] border-[#CBB68B] text-[#1B1610] hover:bg-white'
                         }`}
                       >
-                        {st.name}
+                        {translate(st.name)}
                       </button>
                     );
                   })}
@@ -923,7 +924,7 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({
                 {/* 4 Live Track Toggles (Choir Pad / Lead / Bass / Timpani) */}
                 <div>
                   <div className="text-[11px] text-[#6B5A42] mb-1">
-                    Дорожки оркестра (вкл/выкл в реальном времени):
+                    {translate("Дорожки оркестра (вкл/выкл в реальном времени):")}
                   </div>
                   <div className="grid grid-cols-4 gap-1">
                     {(
@@ -994,12 +995,12 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({
                   {isPlayingAnthem ? (
                     <>
                       <Square className="w-3.5 h-3.5 fill-current" />
-                      Остановить симфонию гимна
+                      {translate("Остановить симфонию гимна")}
                     </>
                   ) : (
                     <>
                       <Play className="w-3.5 h-3.5 fill-current" />
-                      Слушать оркестровый гимн (повтор)
+                      {translate("Слушать оркестровый гимн (повтор)")}
                     </>
                   )}
                 </button>
@@ -1016,13 +1017,13 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({
           </div>
         )}
 
-        {activeTab === 'geography' && !editable&&<div className="space-y-4"><section><h3 className="text-xs text-[#6B5A42]">Ландшафт основания</h3><strong>{TERRAINS.find(t=>t.id===config.terrain)?.name}</strong><p className="text-xs">{TERRAINS.find(t=>t.id===config.terrain)?.desc}</p></section><section><h3 className="text-xs text-[#6B5A42]">Масштаб поселения</h3><strong>{SCALES.find(s=>s.id===config.scale)?.name}</strong><p className="text-xs">{city.metrics.urbanDensityLabel} · {city.metrics.fortificationLabel}</p></section></div>}
+        {activeTab === 'geography' && !editable&&<div className="space-y-4"><section><h3 className="text-xs text-[#6B5A42]">{translate("Ландшафт основания")}</h3><strong>{TERRAINS.find(t=>t.id===config.terrain)?.name}</strong><p className="text-xs">{TERRAINS.find(t=>t.id===config.terrain)?.desc}</p></section><section><h3 className="text-xs text-[#6B5A42]">{translate("Масштаб поселения")}</h3><strong>{SCALES.find(s=>s.id===config.scale)?.name}</strong><p className="text-xs">{city.metrics.urbanDensityLabel} · {city.metrics.fortificationLabel}</p></section></div>}
         {activeTab === 'geography' && editable && (
           <>
             {/* Terrain */}
             <section>
               <h3 className="text-sm font-semibold text-[#1B1610] mb-2">
-                Ландшафт основания
+                {translate("Ландшафт основания")}
               </h3>
               <div className="space-y-1.5">
                 {TERRAINS.map((tr) => {
@@ -1039,7 +1040,7 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({
                           : 'bg-[#F5ECD7] border-[#DCCB9E] text-[#1B1610] hover:bg-[#EDE0C4]'
                       }`}
                     >
-                      <div className="text-xs font-semibold">{tr.name}</div>
+                      <div className="text-xs font-semibold">{translate(tr.name)}</div>
                       <div className="text-[11px] text-[#5C4B35] mt-0.5">{tr.desc}</div>
                     </button>
                   );
@@ -1052,7 +1053,7 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({
             {/* Scale */}
             <section>
               <h3 className="text-sm font-semibold text-[#1B1610] mb-2">
-                Масштаб поселения
+                {translate("Масштаб поселения")}
               </h3>
               <div className="grid grid-cols-2 gap-1.5">
                 {SCALES.map((sc) => {
@@ -1069,7 +1070,7 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({
                           : 'bg-[#F5ECD7] border-[#DCCB9E] text-[#1B1610] hover:bg-[#EDE0C4]'
                       }`}
                     >
-                      <div className="text-xs font-semibold">{sc.name}</div>
+                      <div className="text-xs font-semibold">{translate(sc.name)}</div>
                       <div
                         className={`text-[11px] font-mono-tabular ${
                           active ? 'text-amber-100' : 'text-[#6B5A42]'
@@ -1093,7 +1094,7 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({
               <div className="space-y-1.5">
                 {PRESET_CITIES.map((pr) => (
                   <button
-                    key={pr.label}
+                    key={translate(pr.label)}
                     type="button"
                     disabled={!editable}
                     onClick={() =>
@@ -1115,8 +1116,8 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({
                     }
                     className="w-full min-h-[42px] flex items-center justify-between px-3 py-2 text-left rounded-lg border border-[#DCCB9E] bg-[#F5ECD7] hover:bg-[#EDE0C4] transition-colors"
                   >
-                    <span className="text-xs font-semibold text-[#1B1610]">{pr.label}</span>
-                    <span className="text-[11px] text-[#6B5A42]">{pr.name}</span>
+                    <span className="text-xs font-semibold text-[#1B1610]">{translate(pr.label)}</span>
+                    <span className="text-[11px] text-[#6B5A42]">{translate(pr.name)}</span>
                   </button>
                 ))}
               </div>
@@ -1128,7 +1129,7 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({
         {activeTab === 'chronicle' && (
           <div className="space-y-4">
             <div>
-              <div className="text-xs text-[#6B5A42]">Девиз поселения</div>
+              <div className="text-xs text-[#6B5A42]">{translate("Девиз поселения")}</div>
               <p className="font-display text-xl italic font-semibold text-[#1B1610] mt-1">
                 «{city.chronicle.motto}»
               </p>
@@ -1144,7 +1145,7 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({
 
             <div>
               <h4 className="text-xs font-semibold text-[#1B1610] mb-2">
-                Градостроительные следствия на карте
+                {translate("Градостроительные следствия на карте")}
               </h4>
               <ul className="space-y-2">
                 {city.chronicle.spatialNotes.map((note, idx) => (
@@ -1164,7 +1165,7 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({
               <div className="space-y-2">
                 {city.landmarks.map((lm) => (
                   <div key={lm.id} className="py-1.5 border-b border-[#E6D9BD] last:border-0">
-                    <div className="text-xs font-semibold text-[#1B1610]">{lm.name}</div>
+                    <div className="text-xs font-semibold text-[#1B1610]">{translate(lm.name)}</div>
                     <div className="text-[11px] text-[#5C4B35] mt-0.5">{lm.description}</div>
                   </div>
                 ))}

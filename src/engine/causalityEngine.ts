@@ -47,6 +47,7 @@ export function computeCityCausality(config: CityConfig): CausalitySummary {
   ) {
     rebellionIndex -= 16;
   }
+  if(config.ideology==='federalism'||config.traditions.includes('guest_right'))rebellionIndex-=12;
   rebellionIndex = Math.max(4, Math.min(98, Math.round(rebellionIndex + rng() * 10)));
 
   // 2. Continental Isolation calculation
@@ -95,6 +96,7 @@ export function computeCityCausality(config: CityConfig): CausalitySummary {
     tradeIndex -= 36;
   }
   if (config.polityType === 'tribe') tradeIndex -= 20;
+  if(config.traditions.includes('guest_right'))tradeIndex+=16;
   tradeIndex = Math.max(6, Math.min(98, tradeIndex));
 
   // 4. Arcane Volatility
@@ -140,6 +142,7 @@ export function computeCityCausality(config: CityConfig): CausalitySummary {
   ) {
     plagueRisk -= 18;
   }
+  if(config.traditions.includes('water_councils')||config.traditions.includes('flood_levees'))plagueRisk-=15;
   plagueRisk = Math.max(4, Math.min(96, Math.round(plagueRisk + rng() * 8)));
 
   // Trigger concrete causal chains + spatial mutations!
@@ -297,6 +300,10 @@ export function computeCityCausality(config: CityConfig): CausalitySummary {
     });
   }
 
+  if(config.traditions.includes('seed_banks')||config.traditions.includes('winter_stores')){
+    forceGranaryFarmland=true;
+    factors.push({id:'c_reserves',title:'Запасы против голода',trigger:'Обычай хранить семена или пищу',effect:'Общинные амбары обеспечивают пищевую устойчивость.',mapEffect:'Амбары и сельскохозяйственные участки.',category:'ecology',severity:'low',linkedType:'tradition',linkedId:config.traditions.includes('seed_banks')?'seed_banks':'winter_stores'});
+  }
   return {
     rebellionIndex,
     isolationIndex,

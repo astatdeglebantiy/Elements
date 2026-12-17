@@ -70,6 +70,7 @@ export const ERAS: EraMeta[] = [
     scienceUnlocked: true,
     wallUpgrade: 'Каменная кладка и ворота героев',
   },
+  {"id": "iron_age", "name": "Железный век", "shortName": "Железный век", "yearsSpan": "Переходная эпоха", "desc": "Железные орудия, дороги и ранние рудники.", "scienceUnlocked": true, "wallUpgrade": "Земляные валы и железные ворота"},
   {
     id: 'antiquity_classical',
     name: 'Античность и Эпоха Полисов',
@@ -97,6 +98,7 @@ export const ERAS: EraMeta[] = [
     scienceUnlocked: true,
     wallUpgrade: 'Звёздчатые бастионы с рунами',
   },
+  {"id": "sail_age", "name": "Век парусов и картографии", "shortName": "Век парусов", "yearsSpan": "Переходная эпоха", "desc": "Океанские порты, верфи и картографические школы.", "scienceUnlocked": true, "wallUpgrade": "Прибрежные форты"},
   {
     id: 'steam_clockwork',
     name: 'Паровой и Механический век',
@@ -106,6 +108,7 @@ export const ERAS: EraMeta[] = [
     scienceUnlocked: true,
     wallUpgrade: 'Бронированные форты и редуты',
   },
+  {"id": "electric_age", "name": "Электрический век", "shortName": "Электричество", "yearsSpan": "Переходная эпоха", "desc": "Электросети, трамваи и исследовательские институты.", "scienceUnlocked": true, "wallUpgrade": "Электрифицированные укрепления"},
   {
     id: 'astral_technomagic',
     name: 'Астрально-Техномагический расцвет',
@@ -115,6 +118,7 @@ export const ERAS: EraMeta[] = [
     scienceUnlocked: true,
     wallUpgrade: 'Силовые контуры и пилон-щиты',
   },
+  {"id": "network_age", "name": "Век связанных разумов", "shortName": "Сетевой век", "yearsSpan": "Переходная эпоха", "desc": "Распределённые академии, связь и автоматизация.", "scienceUnlocked": true, "wallUpgrade": "Сенсорные контуры"},
   {
     id: 'cosmic_mythic',
     name: 'Надзвёздный Эон и Мифический Синтез',
@@ -391,6 +395,16 @@ export const RACES: RaceMeta[] = [
     scienceBonus: 2,
     synergyTrait: 'Выстраивают преломляющие лучи улицы и зеркальные обсерватории недр.',
   },
+  {"id": "sylphs", "name": "Сильфы", "pluralName": "Сильфы", "desc": "Воздушные кочевники.", "preferredIdeologies": ["federalism", "communal"], "preferredReligions": ["storm_rite", "animist"], "preferredElementals": ["wind", "earth"], "preferredTraditions": ["sky_docks", "gardens"], "scienceBonus": 1, "synergyTrait": "Воздушные кочевники."},
+  {"id": "naiads", "name": "Наяды", "pluralName": "Наяды", "desc": "Народы проточных вод.", "preferredIdeologies": ["hydrocracy", "communal"], "preferredReligions": ["river_covenant", "animist"], "preferredElementals": ["water", "earth"], "preferredTraditions": ["water_councils", "gardens"], "scienceBonus": 1, "synergyTrait": "Народы проточных вод."},
+  {"id": "salamanders", "name": "Саламандры", "pluralName": "Саламандры", "desc": "Теплолюбивые ремесленники.", "preferredIdeologies": ["meritocracy", "communal"], "preferredReligions": ["forge_faith", "animist"], "preferredElementals": ["fire", "earth"], "preferredTraditions": ["guilds", "gardens"], "scienceBonus": 1, "synergyTrait": "Теплолюбивые ремесленники."},
+  {"id": "mossfolk", "name": "Моховики", "pluralName": "Моховики", "desc": "Лесные жители, выращивающие дома.", "preferredIdeologies": ["ecocracy", "communal"], "preferredReligions": ["earth_mother", "animist"], "preferredElementals": ["nature", "earth"], "preferredTraditions": ["seed_banks", "gardens"], "scienceBonus": 1, "synergyTrait": "Лесные жители, выращивающие дома."},
+  {"id": "crystalborn", "name": "Кристаллорождённые", "pluralName": "Кристаллорождённые", "desc": "Минеральные формы жизни.", "preferredIdeologies": ["archivism", "communal"], "preferredReligions": ["mystic", "animist"], "preferredElementals": ["crystal", "earth"], "preferredTraditions": ["public_libraries", "gardens"], "scienceBonus": 1, "synergyTrait": "Минеральные формы жизни."},
+  {"id": "coralfolk", "name": "Коралловики", "pluralName": "Коралловики", "desc": "Береговые колонии.", "preferredIdeologies": ["communal", "communal"], "preferredReligions": ["sea_depths", "animist"], "preferredElementals": ["water", "earth"], "preferredTraditions": ["flood_levees", "gardens"], "scienceBonus": 1, "synergyTrait": "Береговые колонии."},
+  {"id": "mothkin", "name": "Мотыльковые", "pluralName": "Мотыльковые", "desc": "Ночные крылатые народы.", "preferredIdeologies": ["lotocracy", "communal"], "preferredReligions": ["moon_cycle", "animist"], "preferredElementals": ["lunar", "earth"], "preferredTraditions": ["oracle_wells", "gardens"], "scienceBonus": 1, "synergyTrait": "Ночные крылатые народы."},
+  {"id": "mammothfolk", "name": "Мамонтовые", "pluralName": "Мамонтовые", "desc": "Обитатели северных степей.", "preferredIdeologies": ["pastoralism", "communal"], "preferredReligions": ["ancestor_veneration", "animist"], "preferredElementals": ["ice", "earth"], "preferredTraditions": ["winter_stores", "gardens"], "scienceBonus": 1, "synergyTrait": "Обитатели северных степей."},
+  {"id": "glassborn", "name": "Стеклорождённые", "pluralName": "Стеклорождённые", "desc": "Жители сухих плато.", "preferredIdeologies": ["meritocracy", "communal"], "preferredReligions": ["solar", "animist"], "preferredElementals": ["sand", "earth"], "preferredTraditions": ["alchemy_gardens", "gardens"], "scienceBonus": 1, "synergyTrait": "Жители сухих плато."},
+  {"id": "reedfolk", "name": "Тростниковые", "pluralName": "Тростниковые", "desc": "Народ болот и речных устьев.", "preferredIdeologies": ["hydrocracy", "communal"], "preferredReligions": ["river_covenant", "animist"], "preferredElementals": ["plant", "earth"], "preferredTraditions": ["guest_right", "gardens"], "scienceBonus": 1, "synergyTrait": "Народ болот и речных устьев."},
 ];
 
 export const IDEOLOGIES: DoctrineMeta<IdeologyId>[] = [
@@ -594,6 +608,12 @@ export const IDEOLOGIES: DoctrineMeta<IdeologyId>[] = [
     scienceModifier: 1,
     keywords: ['живые кварталы', 'друиды'],
   },
+  {"id": "federalism", "name": "Федерализм", "shortName": "Федерализм", "subtitle": "Автономные округа и общие советы", "mapEffect": "Автономные округа и общие советы", "topologyGroup": "polycentric", "scienceModifier": 2, "keywords": ["федерализм"]},
+  {"id": "meritocracy", "name": "Меритократия", "shortName": "Меритократия", "subtitle": "Академии и экзаменационные дворы", "mapEffect": "Академии и экзаменационные дворы", "topologyGroup": "orthogonal", "scienceModifier": 3, "keywords": ["меритократия"]},
+  {"id": "lotocracy", "name": "Жребиевая демократия", "shortName": "Жребиевая демократия", "subtitle": "Площади жеребьёвки и собраний", "mapEffect": "Площади жеребьёвки и собраний", "topologyGroup": "polycentric", "scienceModifier": 1, "keywords": ["жребиевая демократия"]},
+  {"id": "pastoralism", "name": "Пастушеская община", "shortName": "Пастушеская община", "subtitle": "Пастбища и сезонные стоянки", "mapEffect": "Пастбища и сезонные стоянки", "topologyGroup": "organic", "scienceModifier": 0, "keywords": ["пастушеская община"]},
+  {"id": "hydrocracy", "name": "Гидрократия", "shortName": "Гидрократия", "subtitle": "Каналы и водные управы", "mapEffect": "Каналы и водные управы", "topologyGroup": "orthogonal", "scienceModifier": 1, "keywords": ["гидрократия"]},
+  {"id": "archivism", "name": "Архивократия", "shortName": "Архивократия", "subtitle": "Архивы и закрытые хранилища", "mapEffect": "Архивы и закрытые хранилища", "topologyGroup": "cellular", "scienceModifier": 3, "keywords": ["архивократия"]},
 ];
 
 export const RELIGIONS: DoctrineMeta<ReligionId>[] = [
@@ -777,6 +797,12 @@ export const RELIGIONS: DoctrineMeta<ReligionId>[] = [
     scienceModifier: 1,
     keywords: ['колесо судьбы', 'ярмарка'],
   },
+  {"id": "ancestor_veneration", "name": "Почитание предков", "shortName": "Почитание предков", "subtitle": "Родовые святилища", "mapEffect": "Родовые святилища", "topologyGroup": "radial", "scienceModifier": 0, "keywords": ["почитание предков"]},
+  {"id": "river_covenant", "name": "Речной завет", "shortName": "Речной завет", "subtitle": "Святилища у воды", "mapEffect": "Святилища у воды", "topologyGroup": "organic", "scienceModifier": 1, "keywords": ["речной завет"]},
+  {"id": "moon_cycle", "name": "Лунный круг", "shortName": "Лунный круг", "subtitle": "Лунные обсерватории", "mapEffect": "Лунные обсерватории", "topologyGroup": "radial", "scienceModifier": 1, "keywords": ["лунный круг"]},
+  {"id": "earth_mother", "name": "Матерь земли", "shortName": "Матерь земли", "subtitle": "Сады и земляные святилища", "mapEffect": "Сады и земляные святилища", "topologyGroup": "organic", "scienceModifier": 1, "keywords": ["матерь земли"]},
+  {"id": "silent_path", "name": "Путь молчания", "shortName": "Путь молчания", "subtitle": "Замкнутые дворы созерцания", "mapEffect": "Замкнутые дворы созерцания", "topologyGroup": "cellular", "scienceModifier": -1, "keywords": ["путь молчания"]},
+  {"id": "storm_rite", "name": "Обряд бури", "shortName": "Обряд бури", "subtitle": "Башни и открытые священные площади", "mapEffect": "Башни и открытые священные площади", "topologyGroup": "polycentric", "scienceModifier": 1, "keywords": ["обряд бури"]},
 ];
 
 export const TRADITIONS: DoctrineMeta<TraditionId>[] = [
@@ -980,6 +1006,12 @@ export const TRADITIONS: DoctrineMeta<TraditionId>[] = [
     scienceModifier: 2,
     keywords: ['порталы', 'переходы'],
   },
+  {"id": "seed_banks", "name": "Хранилища семян", "shortName": "Хранилища семян", "subtitle": "Запасы семян и общинные огороды", "mapEffect": "Запасы семян и общинные огороды", "topologyGroup": "organic", "scienceModifier": 1, "keywords": ["хранилища семян"]},
+  {"id": "public_libraries", "name": "Общедоступные библиотеки", "shortName": "Общедоступные библиотеки", "subtitle": "Публичные библиотеки", "mapEffect": "Публичные библиотеки", "topologyGroup": "polycentric", "scienceModifier": 2, "keywords": ["общедоступные библиотеки"]},
+  {"id": "flood_levees", "name": "Пойменные дамбы", "shortName": "Пойменные дамбы", "subtitle": "Дамбы и каналы", "mapEffect": "Дамбы и каналы", "topologyGroup": "orthogonal", "scienceModifier": 1, "keywords": ["пойменные дамбы"]},
+  {"id": "guest_right", "name": "Право гостя", "shortName": "Право гостя", "subtitle": "Дома гостей и караванные дворы", "mapEffect": "Дома гостей и караванные дворы", "topologyGroup": "polycentric", "scienceModifier": 1, "keywords": ["право гостя"]},
+  {"id": "winter_stores", "name": "Зимние запасы", "shortName": "Зимние запасы", "subtitle": "Общинные амбары", "mapEffect": "Общинные амбары", "topologyGroup": "cellular", "scienceModifier": 0, "keywords": ["зимние запасы"]},
+  {"id": "water_councils", "name": "Водные советы", "shortName": "Водные советы", "subtitle": "Общие цистерны и водные управы", "mapEffect": "Общие цистерны и водные управы", "topologyGroup": "orthogonal", "scienceModifier": 1, "keywords": ["водные советы"]},
 ];
 
 export const TERRAINS: { id: TerrainId; name: string; desc: string }[] = [
@@ -1025,34 +1057,7 @@ export const MAP_THEMES: {
     sacredAxis: '#9A3412',
     labelBg: 'rgba(247, 239, 222, 0.92)',
   },
-  {
-    id: 'blueprint',
-    name: 'Синька зодчего',
-    bg: '#0E2439',
-    ink: '#E2EFFA',
-    water: '#081726',
-    waterStroke: '#38BDF8',
-    streetMajor: '#1D466E',
-    streetMinor: '#153452',
-    wall: '#93C5FD',
-    contour: '#163859',
-    sacredAxis: '#FBBF24',
-    labelBg: 'rgba(14, 36, 57, 0.9)',
-  },
-  {
-    id: 'atlas',
-    name: 'Атлас земель',
-    bg: '#F8FAFC',
-    ink: '#0F172A',
-    water: '#BFDBFE',
-    waterStroke: '#3B82F6',
-    streetMajor: '#FFFFFF',
-    streetMinor: '#E2E8F0',
-    wall: '#334155',
-    contour: '#E2E8F0',
-    sacredAxis: '#DC2626',
-    labelBg: 'rgba(248, 250, 252, 0.92)',
-  },
+
 ];
 
 export const PRESET_CITIES: {

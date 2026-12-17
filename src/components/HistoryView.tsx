@@ -1,3 +1,4 @@
+import {tr as translate} from "../i18n";
 import React, { useEffect, useState } from 'react';
 import { HistoryEventCategory, WorldChronicle, WorldCityPin, WorldMapData } from '../types/world';
 import { NavTarget } from '../types/navigation';
@@ -9,7 +10,6 @@ import { RefreshCw } from 'lucide-react';
 interface HistoryViewProps {
   world: WorldMapData;
   chronicle: WorldChronicle;
-  onRegenerateWorld: () => void;
   onOpenCity: (pin: WorldCityPin) => void;
   onNavigate?: (target: NavTarget) => void;
   initialCategory?: HistoryEventCategory | 'all';
@@ -31,7 +31,6 @@ const CATEGORY_LABELS: Record<HistoryEventCategory, string> = {
 export const HistoryView: React.FC<HistoryViewProps> = ({
   world,
   chronicle,
-  onRegenerateWorld,
   onOpenCity,
   onNavigate,
   initialCategory = 'all',
@@ -65,14 +64,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={onRegenerateWorld}
-          className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[36px] px-4 py-2 text-xs font-medium text-[#1B1610] bg-[#FAF6EC] border border-[#CBB68B] rounded-lg hover:bg-[#EFE4CB] transition-colors whitespace-nowrap"
-        >
-          <RefreshCw className="w-3.5 h-3.5" />
-          Создать новый мир и историю
-        </button>
+
       </div>
 
       {/* Eras Overview Strip */}
@@ -97,7 +89,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
               >
                 {era.span}
               </div>
-              <div className="text-xs font-semibold mt-1">{era.name}</div>
+              <div className="text-xs font-semibold mt-1">{translate(era.name)}</div>
               <div
                 className={`text-[11px] mt-1 leading-snug ${
                   active ? 'text-amber-50' : 'text-[#5C4B35]'
@@ -121,7 +113,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
               : 'text-[#6B5A42] hover:text-[#1B1610]'
           }`}
         >
-          Все события
+          {translate("Все события")}
         </button>
         {(Object.keys(CATEGORY_LABELS) as HistoryEventCategory[]).map((cat) => (
           <button
@@ -181,13 +173,13 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                     <CrossLink
                       tone="emerald"
                       prefix="Стихия:"
-                      label={elem.nameRu}
+                      label={translate(elem.nameRu)}
                       onClick={() =>
                         onNavigate({ tab: 'catalog', category: 'elementals', itemId: elem.id })
                       }
                     />
                   ) : (
-                    <span className="text-[#1B1610] font-medium">Стихия: {elem.nameRu}</span>
+                    <span className="text-[#1B1610] font-medium">Стихия: {translate(elem.nameRu)}</span>
                   )}
                 </div>
 
@@ -201,7 +193,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
 
                 {ev.causalChain && (
                   <div className="text-xs text-[#713F12] bg-[#F5ECD7] px-3 py-2 rounded-lg border border-[#E0CFA8] max-w-3xl">
-                    <strong>Причинно-следственная связь:</strong> {ev.causalChain}
+                    <strong>{translate("Причинно-следственная связь:")}</strong> {ev.causalChain}
                   </div>
                 )}
 
@@ -211,7 +203,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                       <CrossLink
                         tone="rust"
                         prefix="Вера:"
-                        label={linkedReligion.shortName}
+                        label={translate(linkedReligion.shortName)}
                         onClick={() =>
                           onNavigate({
                             tab: 'scriptures',
@@ -226,7 +218,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                       <CrossLink
                         tone="indigo"
                         prefix="Уклад:"
-                        label={linkedIdeology.shortName}
+                        label={translate(linkedIdeology.shortName)}
                         onClick={() =>
                           onNavigate({
                             tab: 'catalog',
@@ -240,7 +232,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                       <CrossLink
                         tone="indigo"
                         prefix="Народ:"
-                        label={linkedRace.pluralName}
+                        label={translate(linkedRace.pluralName)}
                         onClick={() =>
                           onNavigate({
                             tab: 'catalog',
@@ -254,7 +246,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                       <CrossLink
                         tone="amber"
                         prefix="Объект:"
-                        label={`${linkedGp.name} (${linkedGp.statusLabel})`}
+                        label={`${translate(linkedGp.name)} (${translate(linkedGp.statusLabel)})`}
                         onClick={() =>
                           linkedGp.status === 'lost'
                             ? onNavigate({
@@ -269,7 +261,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                     {linkedCont && (
                       <CrossLink
                         prefix="Материк:"
-                        label={linkedCont.label}
+                        label={translate(linkedCont.label)}
                         onClick={() =>
                           onNavigate({
                             tab: 'catalog',
@@ -290,7 +282,7 @@ export const HistoryView: React.FC<HistoryViewProps> = ({
                     onClick={() => onOpenCity(linkedCity)}
                     className="min-h-[42px] sm:min-h-[34px] px-3.5 py-1.5 text-xs font-medium text-[#713F12] bg-[#F3E9D2] border border-[#CBB68B] rounded-lg hover:bg-[#EAE0C5] transition-colors whitespace-nowrap"
                   >
-                    Открыть {linkedCity.name}
+                    Открыть {translate(linkedCity.name)}
                   </button>
                 </div>
               )}

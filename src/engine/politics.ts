@@ -215,6 +215,7 @@ export function territorialOwners(world:WorldMapData,cities:WorldCityPin[]):Int3
     const x=i%world.cols,y=Math.floor(i/world.cols),from=world.cells[i];
     for(const n of [x>0?i-1:-1,x+1<world.cols?i+1:-1,y>0?i-world.cols:-1,y+1<world.rows?i+world.cols:-1]){
       if(n<0||!world.cells[n].isLand)continue;
+      if(world.cells[n].elementalSourceId&&!cities.some(c=>c.regionId===id&&world.cells[n].biome===`elemental_${c.elementalId}`))continue;
       const to=world.cells[n],step=Math.hypot(from.x-to.x,from.y-to.y)*(1+Math.max(0,to.elevation-0.55)*2)/range;
       const next=cost+step;
       if(next>=1||next>=best[n])continue;

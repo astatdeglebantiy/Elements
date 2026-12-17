@@ -1,3 +1,4 @@
+import {tr as translate} from "../i18n";
 import React, { useEffect, useMemo, useState } from 'react';
 import { ReligionId } from '../types/city';
 import { WorldMapData } from '../types/world';
@@ -73,7 +74,7 @@ export const ScriptureView: React.FC<ScriptureViewProps> = ({
     const lines: string[] = [
       `${activeBook.title.toUpperCase()}`,
       `${activeBook.subtitle}`,
-      `Религия: ${relMeta.name} | Раса: ${raceMeta.pluralName} | Стихия: ${elemMeta.nameRu} | Свод: ${activeBook.compiledYear}`,
+      `Религия: ${translate(relMeta.name)} | Раса: ${translate(raceMeta.pluralName)} | Стихия: ${translate(elemMeta.nameRu)} | Свод: ${activeBook.compiledYear}`,
       '',
     ];
     activeBook.chapters.forEach((ch) => {
@@ -105,7 +106,7 @@ export const ScriptureView: React.FC<ScriptureViewProps> = ({
         <aside className="lg:col-span-4 bg-[#FAF6EC] border border-[#D4C39C] rounded-xl p-4 space-y-5">
           <div>
             <h1 className="font-display text-2xl font-bold text-[#1B1610]">
-              Священные Писания и Своды
+              {translate("Священные Писания и Своды")}
             </h1>
             <p className="text-xs text-[#5C4B35] mt-1">
               Для каждой из {RELIGIONS.length} религий создаются 3 канонические книги, впитавшие имя мира {world.worldName}, город {readingCity}, народ и стихию.
@@ -137,7 +138,7 @@ export const ScriptureView: React.FC<ScriptureViewProps> = ({
                         : 'bg-[#F5ECD7] border-[#DCCB9E] text-[#1B1610] hover:bg-[#EDE0C4]'
                     }`}
                   >
-                    <div className="truncate">{r.shortName}</div>
+                    <div className="truncate">{translate(r.shortName)}</div>
                   </button>
                 );
               })}
@@ -160,7 +161,7 @@ export const ScriptureView: React.FC<ScriptureViewProps> = ({
               >
                 {RACES.map((r) => (
                   <option key={r.id} value={r.id}>
-                    {r.pluralName}
+                    {translate(r.pluralName)}
                   </option>
                 ))}
               </select>
@@ -179,7 +180,7 @@ export const ScriptureView: React.FC<ScriptureViewProps> = ({
               >
                 {ELEMENTALS.map((el) => (
                   <option key={el.id} value={el.id}>
-                    {el.nameRu} ({el.nameEn}) — {el.epithet}
+                    {translate(el.nameRu)} ({el.nameEn}) — {el.epithet}
                   </option>
                 ))}
               </select>
@@ -226,7 +227,7 @@ export const ScriptureView: React.FC<ScriptureViewProps> = ({
                   <>
                     <CrossLink
                       tone="rust"
-                      label={relMeta.name}
+                      label={translate(relMeta.name)}
                       onClick={() =>
                         onNavigate({ tab: 'catalog', category: 'religions', itemId: relMeta.id })
                       }
@@ -234,7 +235,7 @@ export const ScriptureView: React.FC<ScriptureViewProps> = ({
                     <span>·</span>
                     <CrossLink
                       tone="indigo"
-                      label={raceMeta.pluralName}
+                      label={translate(raceMeta.pluralName)}
                       onClick={() =>
                         onNavigate({ tab: 'catalog', category: 'races', itemId: raceMeta.id })
                       }
@@ -242,7 +243,7 @@ export const ScriptureView: React.FC<ScriptureViewProps> = ({
                     <span>·</span>
                     <CrossLink
                       tone="emerald"
-                      label={elemMeta.nameRu}
+                      label={translate(elemMeta.nameRu)}
                       onClick={() =>
                         onNavigate({
                           tab: 'catalog',
@@ -254,7 +255,7 @@ export const ScriptureView: React.FC<ScriptureViewProps> = ({
                   </>
                 ) : (
                   <span>
-                    {relMeta.name} · {raceMeta.pluralName}
+                    {translate(relMeta.name)} · {translate(raceMeta.pluralName)}
                   </span>
                 )}
                 <span>· {activeBook.bookTypeLabel} · {activeBook.compiledYear}</span>
@@ -282,7 +283,7 @@ export const ScriptureView: React.FC<ScriptureViewProps> = ({
                     .map((c) => (
                       <CrossLink
                         key={c.id}
-                        label={c.name}
+                        label={translate(c.name)}
                         onClick={() => onNavigate({ tab: 'world', focusCityId: c.id })}
                       />
                     ))}
@@ -297,7 +298,7 @@ export const ScriptureView: React.FC<ScriptureViewProps> = ({
                 className="inline-flex items-center gap-1.5 min-h-[42px] sm:min-h-[34px] px-3 py-1.5 text-xs font-medium text-[#1B1610] bg-[#FAF6EC] border border-[#CBB68B] rounded-lg hover:bg-[#EFE4CB] transition-colors whitespace-nowrap"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
-                Новый список
+                {translate("Новый список")}
               </button>}
               <button
                 type="button"
@@ -305,7 +306,7 @@ export const ScriptureView: React.FC<ScriptureViewProps> = ({
                 className="inline-flex items-center gap-1.5 min-h-[42px] sm:min-h-[34px] px-3 py-1.5 text-xs font-medium text-white bg-[#854D0E] rounded-lg hover:bg-[#713F12] transition-colors whitespace-nowrap"
               >
                 <Download className="w-3.5 h-3.5" />
-                Скачать TXT
+                {translate("Скачать TXT")}
               </button>
             </div>
           </div>

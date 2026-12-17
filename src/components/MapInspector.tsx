@@ -1,3 +1,4 @@
+import {tr as translate} from "../i18n";
 import React,{useState,useImperativeHandle} from 'react';
 import type {WorldMapData} from '../types/world';
 import type {Point2D} from '../types/city';
@@ -22,7 +23,7 @@ export function worldInfo(world:WorldMapData,p:Point2D):string[]{
   const cell=world.cells[row*world.cols+col];if(!cell)return [];
   const region=world.regions.find(r=>r.id===cell.regionId);
   const continent=world.continents.find(r=>r.id===cell.continentId);
-  return [`Биом: ${BIOMES[cell.biome]?.name??cell.biome}`,cell.isLand?region?`Государство: ${region.name}`:'Независимые земли':'Акватория',...(continent&&cell.isLand?[`Область: ${continent.name}`]:[]),`Относительная высота: ${Math.round(cell.elevation*100)}% · Влажность: ${Math.round(cell.moisture*100)}%`];
+  return [`Биом: ${BIOMES[cell.biome]?.name??cell.biome}`,cell.isLand?region?`Государство: ${translate(region.name)}`:'Независимые земли':'Акватория',...(continent&&cell.isLand?[`Область: ${translate(continent.name)}`]:[]),`Относительная высота: ${Math.round(cell.elevation*100)}% · Влажность: ${Math.round(cell.moisture*100)}%`];
 }
 export type InspectorHandle={setLines:(lines:string[])=>void};
 export const MapInspector=React.forwardRef<InspectorHandle>((_,ref)=>{
@@ -34,5 +35,5 @@ export const MapInspector=React.forwardRef<InspectorHandle>((_,ref)=>{
   </div>;
 });
 export function MapLabels({labels,ink,halo,info,onClick}:{labels:LabelPlacement[];ink:string;halo:string;info?:(id:string)=>string|undefined;onClick?:(id:string)=>void}){
-  return <g>{labels.map(l=><text key={l.id} pointerEvents={onClick?"auto":"none"} data-interactive={onClick?"true":undefined} data-map-info={info?.(l.id)} onClick={onClick?()=>onClick(l.id):undefined} className={onClick?"cursor-pointer":undefined} x={l.left+l.width/2} y={l.top+l.height/2+(l.fontSize??12)*.34} textAnchor="middle" fontSize={l.fontSize??12} fontWeight={l.priority>=80?700:500} fill={ink} stroke={halo} strokeWidth={(l.fontSize??12)*.26} strokeLinejoin="round" paintOrder="stroke">{l.name}</text>)}</g>;
+  return <g>{labels.map(l=><text key={l.id} pointerEvents={onClick?"auto":"none"} data-interactive={onClick?"true":undefined} data-map-info={info?.(l.id)} onClick={onClick?()=>onClick(l.id):undefined} className={onClick?"cursor-pointer":undefined} x={l.left+l.width/2} y={l.top+l.height/2+(l.fontSize??12)*.34} textAnchor="middle" fontSize={l.fontSize??12} fontFamily={l.style==='city'?'system-ui, sans-serif':'Georgia, serif'} fontStyle={l.style==='nature'?'italic':'normal'} letterSpacing={l.style==='continent'?(l.fontSize??12)*.12:0} fontWeight={l.style==='region'||l.priority>=80?700:500} fill={l.style==='nature'?'#344c43':ink} stroke={l.style==='nature'?'none':halo} strokeWidth={(l.fontSize??12)*.22} strokeLinejoin="round" paintOrder="stroke">{translate(l.name)}</text>)}</g>;
 }

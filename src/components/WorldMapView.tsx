@@ -1,3 +1,4 @@
+import {tr as translate,mapName} from "../i18n";
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ElementalNode,
@@ -16,6 +17,7 @@ import { HeraldryEmblem } from './HeraldryEmblem';
 import { CrossLink } from './CrossLink';
 import { buildMapGeometry } from '../engine/mapGeometry';
 import { WorldGlobe } from './WorldGlobe';
+import {exportMap} from './mapExport';
 import { WorldMapObjects } from './WorldMapObjects';
 import { naturalFeatures,type NaturalFeature } from '../engine/cartography';
 import { MapInspector,type InspectorHandle,svgPoint,mapObjects,worldInfo } from './MapInspector';
@@ -37,7 +39,6 @@ interface WorldMapViewProps {
   world: WorldMapData;
   themeId: MapThemeId;
   onThemeChange: (id: MapThemeId) => void;
-  onNewWorld: () => void;
   onOpenCity: (pin: WorldCityPin) => void;
   onNavigate?: (target: NavTarget) => void;
   activeCityId?: string;
@@ -46,7 +47,7 @@ interface WorldMapViewProps {
   focusContinentId?: string;
 }
 
-function ptsToAttr(pts: Point2D[]): string {
+function ptsToAttranslate(pts: Point2D[]): string {
   return pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
 }
 
@@ -67,7 +68,6 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
   world,
   themeId,
   onThemeChange,
-  onNewWorld,
   onOpenCity,
   onNavigate,
   activeCityId,
@@ -76,6 +76,8 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
   focusContinentId,
 }) => {
   const [globe,setGlobe]=useState(false);
+  const globeSvg=useRef<SVGSVGElement>(null);
+  const maxZoom=6*Math.max(1,Math.round((world.cols/76)**2));
   const nature=useMemo(()=>naturalFeatures(world),[world]);
   const [showNature,setShowNature]=useState(true);
   const [selectedNature,setSelectedNature]=useState<NaturalFeature|null>(null);
@@ -83,7 +85,8 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
   const setHover=(lines:string[])=>hover.current?.setLines(lines);
   const geometry=useMemo(()=>buildMapGeometry(world),[world]);
   const svgRef = useRef<SVGSVGElement | null>(null);
-  const [zoom, setZoom] = useState(1.1);
+  const [zoom, setZoom] = useState(1);
+  const [markerScale,setMarkerScale]=useState(1.65);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
 
@@ -183,10 +186,11 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
   };
 
   const viewportRef=useRef<HTMLDivElement>(null);
+  useEffect(()=>{const el=viewportRef.current;if(!el)return;const update=()=>{const ratio=Math.min(el.clientWidth/world.width,el.clientHeight/world.height);if(ratio>0)setMarkerScale(1/ratio);};update();const ro=new ResizeObserver(update);ro.observe(el);return()=>ro.disconnect();},[world.width,world.height]);
   const zoomAt=(x:number,y:number,factor:number)=>{
     const element=viewportRef.current;if(!element)return;
     const rect=element.getBoundingClientRect();
-    const next=Math.max(0.85,Math.min(4.2,zoom*factor));
+    const next=Math.max(0.85,Math.min(maxZoom,zoom*factor));
     const ratio=next/zoom;
     const px=x-rect.left-rect.width/2,py=y-rect.top-rect.height/2;
     setPan({x:px-(px-pan.x)*ratio,y:py-(py-pan.y)*ratio});
@@ -205,12 +209,12 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
     if(globe||e.target!==e.currentTarget)return;
     const move={ArrowLeft:[60,0],ArrowRight:[-60,0],ArrowUp:[0,60],ArrowDown:[0,-60]}[e.key];
     if(move){e.preventDefault();setPan(p=>({x:p.x+move[0],y:p.y+move[1]}));}
-    if(e.key==='+'||e.key==='='||e.key==='-'){e.preventDefault();setZoom(z=>Math.max(0.85,Math.min(4.2,z*(e.key==='-'?0.8:1.25))));}
+    if(e.key==='+'||e.key==='='||e.key==='-'){e.preventDefault();setZoom(z=>Math.max(0.85,Math.min(maxZoom,z*(e.key==='-'?0.8:1.25))));}
     if(e.key==='Home'){e.preventDefault();setZoom(1);setPan({x:0,y:0});}
   };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (globe || e.button!==0 || (e.target as Element).closest('[data-interactive="true"]')) return;
+    if (globe || e.button!==0 || (e.target as Element).closest('button,input,select,a,[data-interactive="true"]')) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     activePointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
@@ -243,7 +247,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
       const scale = dist / Math.max(10, gestureRef.current.pinchStartDist);
       const nextZoom = Math.max(
         0.85,
-        Math.min(4.2, Number((gestureRef.current.pinchStartZoom * scale).toFixed(2)))
+        Math.min(maxZoom, Number((gestureRef.current.pinchStartZoom * scale).toFixed(2)))
       );
       setZoom(nextZoom);
     }
@@ -262,20 +266,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
     }
   };
 
-  const exportWorldSvg = () => {
-    if (!svgRef.current) return;
-    const serializer = new XMLSerializer();
-    const copy=svgRef.current.cloneNode(true) as SVGSVGElement;copy.removeAttribute('style');copy.setAttribute('xmlns','http://www.w3.org/2000/svg');
-    const source = serializer.serializeToString(copy);
-    const blob = new Blob([source], { type: 'image/svg+xml;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${world.worldName.toLowerCase()}_world_map.svg`;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
-
+  const exportWorld=(format:'svg'|'png')=>void exportMap(globe?globeSvg.current:svgRef.current,world.worldName+(globe?'_globe':'_map'),format).catch(()=>alert('Не удалось экспортировать карту'));
   const inspect=(e:React.PointerEvent<HTMLDivElement>)=>{
     if(globe||activePointers.current.size)return;
     const svg=svgRef.current,p=svgPoint(svg,e.clientX,e.clientY);
@@ -311,8 +302,8 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
     : [];
 
   return (
-    <div className="max-w-[1440px] mx-auto px-3 sm:px-6 py-3 sm:py-4">
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:h-[calc(100vh-5.5rem)]">
+    <div className="w-full h-full min-h-0 px-2 sm:px-4 py-2">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:h-full min-h-0">
         {/* Left: Huge Interactive World Map Stage (8 cols) */}
         <div className="lg:col-span-8 flex flex-col min-h-[420px] sm:min-h-[520px] lg:h-full gap-2">
           <div className="relative flex flex-col flex-1 min-h-0 overflow-hidden rounded-xl border border-[#D4C39C] bg-[#EFE3C8]">
@@ -330,42 +321,25 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
               <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 shrink-0">
                 <div className="flex items-center p-0.5 rounded-lg border border-[#D5C39A] bg-[#EDE2C9]">
                   <button className={`px-2 py-1 text-xs rounded ${!globe?'bg-[#FAF6EC]':''}`} aria-pressed={!globe} onClick={()=>setGlobe(false)}>2D</button>
-                  <button className={`px-2 py-1 text-xs rounded ${globe?'bg-[#FAF6EC]':''}`} aria-pressed={globe} onClick={()=>setGlobe(true)}>Глобус</button>
+                  <button className={`px-2 py-1 text-xs rounded ${globe?'bg-[#FAF6EC]':''}`} aria-pressed={globe} onClick={()=>setGlobe(true)}>{translate("Глобус")}</button>
                 </div>
-                <div className="flex items-center p-0.5 bg-[#EDE2C9] rounded-lg border border-[#D5C39A]">
-                  {MAP_THEMES.map((t) => (
-                    <button
-                      key={t.id}
-                      type="button"
-                      onClick={() => onThemeChange(t.id)}
-                      className={`min-h-[36px] sm:min-h-[30px] px-2 sm:px-2.5 py-1 text-[11px] sm:text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
-                        themeId === t.id
-                          ? 'bg-[#FAF6EC] text-[#1B1610] shadow-xs'
-                          : 'text-[#6B5A42] hover:text-[#1B1610]'
-                      }`}
-                    >
-                      {t.id === 'parchment' ? 'Пергамент' : t.id === 'blueprint' ? 'Синька' : 'Атлас'}
-                    </button>
-                  ))}
-                </div>
-
                 <button
                   type="button"
                   onClick={() => setCodexOpen(true)}
                   className="inline-flex items-center gap-1.5 min-h-[36px] sm:min-h-[30px] px-2.5 py-1 text-xs font-medium text-[#1B1610] bg-[#FAF6EC] border border-[#CBB68B] rounded-lg hover:bg-[#F3E9D2] transition-colors whitespace-nowrap"
                 >
                   <BookOpen className="w-3.5 h-3.5" />
-                  100 стихий
+                  {translate("100 стихий")}
                 </button>
 
                 <button
                   type="button"
-                  onClick={exportWorldSvg}
-                  className="hidden sm:inline-flex items-center gap-1 min-h-[30px] px-2.5 py-1 text-xs font-medium text-[#1B1610] bg-[#FAF6EC] border border-[#CBB68B] rounded-lg hover:bg-[#F3E9D2] transition-colors whitespace-nowrap"
+                  onClick={()=>exportWorld("svg")}
+                  className="inline-flex items-center gap-1 min-h-[30px] px-2.5 py-1 text-xs font-medium text-[#1B1610] bg-[#FAF6EC] border border-[#CBB68B] rounded-lg hover:bg-[#F3E9D2] transition-colors whitespace-nowrap"
                 >
                   <Download className="w-3.5 h-3.5" />
                   SVG
-                </button>
+                </button><button className="px-2 py-1 text-xs border rounded-lg" onClick={()=>exportWorld("png")}>PNG</button>
               </div>
             </div>
 
@@ -379,7 +353,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
               tabIndex={0}
               aria-label="Карта: стрелки для перемещения, плюс и минус для масштаба, Home для сброса"
               onKeyDown={keyboardMap}
-              onDoubleClick={e=>{ if(!globe&&!(e.target as Element).closest('[data-interactive="true"]'))zoomAt(e.clientX,e.clientY,1.4);}}
+              onDoubleClick={e=>{ if(!globe&&!(e.target as Element).closest('button,input,select,a,[data-interactive="true"]'))zoomAt(e.clientX,e.clientY,1.4);}}
               onPointerDown={handlePointerDown}
               onPointerMove={e=>{handlePointerMove(e);inspect(e);}}
               onPointerLeave={()=>setHover([])}
@@ -411,8 +385,8 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                 <g>
                   {world.rivers.map((riv, idx) => (
                     <path
-                      key={`riv_${idx}`} data-map-info={nature[idx]?.name??"Река"}
-                      d={smoothPath(riv)}
+                      key={`riv_${idx}`} id={`river_label_${idx}`} data-map-info={nature[idx]?.name??"Река"}
+                      d={smoothPath(riv[0].x>riv[riv.length-1].x?[...riv].reverse():riv)}
                       fill="none"
                       stroke={themeId === 'blueprint' ? '#38BDF8' : '#7CB5D3'}
                       strokeWidth="3.2"
@@ -423,6 +397,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                 </g>
 
                 <path d={geometry.land.path} fill="none" stroke={themeId==='blueprint'?'#60A5FA':'#334238'} strokeWidth="2.2"/>
+                {showLabels&&showNature&&world.rivers.map((riv,i)=>nature[i]&&<text key={i} fontSize={11*markerScale/zoom} fill="#284e60" fontFamily="Georgia, serif" fontStyle="italic" dy={-4*markerScale/zoom} pointerEvents="none"><textPath href={`#river_label_${i}`} startOffset="50%" textAnchor="middle">{mapName(nature[i].name.replace(/^Река /,translate("Река")+" "))}</textPath></text>)}
                 {/* 4B. Trade Routes & Oceanic Isolation Barriers */}
                 {showTradeRoutes && (
                   <g>
@@ -433,7 +408,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                       const mx = (a.pos.x + b.pos.x) / 2;
                       const my = (a.pos.y + b.pos.y) / 2 + (rt.isMaritime ? 38 : -24);
                       return (
-                        <g key={rt.id} data-map-info={`Торговый путь: ${rt.name} · ${rt.goods} · ${rt.shipments?.reduce((s,x)=>s+x.quantity,0)??0} ед.`}>
+                        <g key={rt.id} data-map-info={`Торговый путь: ${translate(rt.name)} · ${rt.goods} · ${rt.shipments?.reduce((s,x)=>s+x.quantity,0)??0} ед.`}>
                           <path
                             d={rt.path?.map((p,i)=>`${i?"L":"M"} ${p.x} ${p.y}`).join(" ")??`M ${a.pos.x} ${a.pos.y} Q ${mx} ${my} ${b.pos.x} ${b.pos.y}`}
                             fill="none"
@@ -472,7 +447,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                         const my = (a.pos.y + b.pos.y) / 2 - 42;
                         lines.push(
                           <path
-                            key={`${al.id}_${i}`} data-map-info={`Союз: ${al.name}`}
+                            key={`${al.id}_${i}`} data-map-info={`Союз: ${translate(al.name)}`}
                             data-interactive="true"
                             onClick={() => {
                               setSelectedNature(null);
@@ -504,7 +479,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                       const el = getElemental(ll.elementalId);
                       return (
                         <line
-                          key={`ley_${idx}`} data-map-info={`Магическая линия: ${el.nameRu}`}
+                          key={`ley_${idx}`} data-map-info={`Магическая линия: ${translate(el.nameRu)}`}
                           x1={ll.from.x}
                           y1={ll.from.y}
                           x2={ll.to.x}
@@ -518,8 +493,8 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                     })}
                   </g>
                 )}
-                <WorldMapObjects world={world} cities={filteredCities} nature={nature} width={world.width} height={world.height}
-                  project={p=>p} scale={1.65/Math.sqrt(zoom)} selectedId={selectedCity?.id??selectedGreatPlace?.id??selectedNode?.id??selectedNature?.id??selectedContinent?.id}
+                <WorldMapObjects world={world} cities={filteredCities} nature={nature.filter(n=>n.kind!=='Река')} width={world.width} height={world.height}
+                  project={p=>p} scale={markerScale/zoom} selectedId={selectedCity?.id??selectedGreatPlace?.id??selectedNode?.id??selectedNature?.id??selectedContinent?.id}
                   layers={{labels:showLabels,places:showGreatPlaces,ley:showLeyLines,borders:showBorders,nature:showNature}} ink={theme.ink} halo={theme.labelBg}
                   onCity={p=>{clear();setSelectedCity(p);}} onPlace={p=>{clear();setSelectedGreatPlace(p);}} onNode={p=>{clear();setSelectedNode(p);}}
                   onContinent={p=>{clear();setSelectedContinent(p);}} onNature={selectNature} onRegion={id=>onNavigate?.({tab:'states',regionId:id})}/>
@@ -537,7 +512,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                 />
               </svg>
               {!globe&&<MapInspector ref={hover}/>}
-              {globe&&<WorldGlobe world={world} nature={nature} cities={filteredCities} selectedNature={selectedNature?.id} onNature={selectNature} onRegion={id=>onNavigate?.({tab:'states',regionId:id})} geometry={geometry} themeId={themeId}
+              {globe&&<WorldGlobe svgRef={globeSvg} maxZoom={maxZoom} world={world} nature={nature} cities={filteredCities} selectedNature={selectedNature?.id} onNature={selectNature} onRegion={id=>onNavigate?.({tab:'states',regionId:id})} geometry={geometry} themeId={themeId}
                 selectedCity={selectedCity?.id} selectedPlace={selectedGreatPlace?.id} selectedNode={selectedNode?.id}
                 layers={{borders:showBorders,alliances:showAlliances,trade:showTradeRoutes,places:showGreatPlaces,ley:showLeyLines,labels:showLabels,nature:showNature}}
                 onCity={city=>{setSelectedNature(null);setSelectedCity(city);setSelectedNode(null);setSelectedAlliance(null);setSelectedGreatPlace(null);setSelectedContinent(null);}}
@@ -549,7 +524,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
 
               {/* Layer Toggles (Top Left) */}
               <div className="absolute top-2.5 left-2.5 flex flex-wrap items-center gap-1.5 z-20 max-w-[calc(100%-5rem)]">
-                <button type="button" aria-pressed={showNature} onClick={()=>setShowNature(v=>!v)} className={`min-h-[36px] sm:min-h-[30px] px-2.5 py-1 text-xs rounded-md border ${showNature?"bg-[#FAF6EC] border-[#CBB68B]":"bg-[#FAF6EC]/75 border-transparent"}`}>Природа</button>
+                <button type="button" aria-pressed={showNature} onClick={()=>setShowNature(v=>!v)} className={`min-h-[36px] sm:min-h-[30px] px-2.5 py-1 text-xs rounded-md border ${showNature?"bg-[#FAF6EC] border-[#CBB68B]":"bg-[#FAF6EC]/75 border-transparent"}`}>{translate("Природа")}</button>
                 <button
                   type="button"
                   onClick={() => setShowBorders((v) => !v)}
@@ -559,7 +534,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                       : 'bg-[#FAF6EC]/75 text-[#6B5A42] border-transparent'
                   }`}
                 >
-                  Границы
+                  {translate("Границы")}
                 </button>
                 <button
                   type="button"
@@ -570,7 +545,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                       : 'bg-[#FAF6EC]/75 text-[#6B5A42] border-transparent'
                   }`}
                 >
-                  Альянсы
+                  {translate("Альянсы")}
                 </button>
                 <button
                   type="button"
@@ -581,7 +556,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                       : 'bg-[#FAF6EC]/75 text-[#6B5A42] border-transparent'
                   }`}
                 >
-                  Пути
+                  {translate("Пути")}
                 </button>
                 <button
                   type="button"
@@ -592,7 +567,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                       : 'bg-[#FAF6EC]/75 text-[#6B5A42] border-transparent'
                   }`}
                 >
-                  Великие места
+                  {translate("Великие места")}
                 </button>
                 <button
                   type="button"
@@ -603,7 +578,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                       : 'bg-[#FAF6EC]/75 text-[#6B5A42] border-transparent'
                   }`}
                 >
-                  Лей-линии
+                  {translate("Лей-линии")}
                 </button>
                 <button
                   type="button"
@@ -614,7 +589,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                       : 'bg-[#FAF6EC]/75 text-[#6B5A42] border-transparent'
                   }`}
                 >
-                  Подписи
+                  {translate("Подписи")}
                 </button>
               </div>
 
@@ -623,7 +598,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setZoom((z) => Math.max(0.85, Number((z - 0.3).toFixed(2))))}
-                  aria-label="Уменьшить"
+                  aria-label={translate("Уменьшить")}
                   className="min-w-[40px] min-h-[40px] sm:min-w-[30px] sm:min-h-[30px] flex items-center justify-center text-[#1B1610] hover:bg-[#EFE4CB] rounded-md"
                 >
                   <Minus className="w-4 h-4" />
@@ -633,8 +608,8 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                 </span>
                 <button
                   type="button"
-                  onClick={() => setZoom((z) => Math.min(4.2, Number((z + 0.3).toFixed(2))))}
-                  aria-label="Увеличить"
+                  onClick={() => setZoom((z) => Math.min(maxZoom, Number((z + 0.3).toFixed(2))))}
+                  aria-label={translate("Увеличить")}
                   className="min-w-[40px] min-h-[40px] sm:min-w-[30px] sm:min-h-[30px] flex items-center justify-center text-[#1B1610] hover:bg-[#EFE4CB] rounded-md"
                 >
                   <Plus className="w-4 h-4" />
@@ -663,17 +638,17 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                     className="w-2.5 h-2.5 rounded-xs border border-black/20"
                     style={{ backgroundColor: getCellFill(b.id) }}
                   />
-                  {b.name}
+                  {translate(b.name)}
                 </span>
               ))}
             </div>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[#1B1610] font-medium">
-              <span>★ Столица</span>
-              <span>◆ Полис</span>
-              <span>■ Город</span>
-              <span>▲ Село</span>
-              <span>△ Племя</span>
-              <span>❖ Великое место</span>
+              <span>{translate("★ Столица")}</span>
+              <span>{translate("◆ Полис")}</span>
+              <span>{translate("■ Город")}</span>
+              <span>{translate("▲ Село")}</span>
+              <span>{translate("△ Племя")}</span>
+              <span>{translate("❖ Великое место")}</span>
               {onNavigate && (
                 <CrossLink
                   label="Весь каталог знаков"
@@ -685,26 +660,19 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
         </div>
 
         {/* Right: Fantasy World, Heraldry, Science & Alliances Inspector (4 cols) */}
-        <aside className="lg:col-span-4 flex flex-col lg:h-full bg-[#FAF6EC] border border-[#D4C39C] rounded-xl overflow-hidden">
+        <aside className="lg:col-span-4 flex flex-col lg:h-full min-h-0 bg-[#FAF6EC] border border-[#D4C39C] rounded-xl overflow-hidden">
           <div className="p-3.5 sm:p-4 border-b border-[#E4D5B7] flex items-center justify-between gap-2 bg-[#F5ECD7]">
             <div>
-              <div className="text-xs text-[#6B5A42]">Летопись и политии</div>
+              <div className="text-xs text-[#6B5A42]">{translate("Летопись и политии")}</div>
               <h2 className="font-display text-2xl font-bold text-[#1B1610]">
                 {world.worldName}
               </h2>
             </div>
-            <button
-              type="button"
-              onClick={onNewWorld}
-              className="inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-[34px] px-3 py-1.5 text-xs font-medium text-[#1B1610] bg-[#FAF6EC] border border-[#CBB68B] rounded-lg hover:bg-[#EFE4CB] transition-colors whitespace-nowrap"
-            >
-              <Shuffle className="w-3.5 h-3.5" />
-              Новый мир
-            </button>
+
           </div>
 
           <div className="flex-1 overflow-y-auto p-4 space-y-5 atelier-scroll">
-            {selectedNature&&<section className="p-3 rounded-lg border border-[#CBB68B] bg-[#F5ECD7] space-y-2"><div className="flex justify-between gap-2"><h3 className="font-display text-xl font-bold">{selectedNature.name}</h3><button aria-label="Закрыть" onClick={()=>setSelectedNature(null)}><X size={16}/></button></div><p className="text-xs">{selectedNature.description}</p><p className="text-xs text-[#6B5A42]">{BIOMES[selectedNature.biome]?.name}</p></section>}
+            {selectedNature&&<section className="p-3 rounded-lg border border-[#CBB68B] bg-[#F5ECD7] space-y-2"><div className="flex justify-between gap-2"><h3 className="font-display text-xl font-bold">{translate(selectedNature.name)}</h3><button aria-label={translate("Закрыть")}  onClick={()=>setSelectedNature(null)}><X size={16}/></button></div><p className="text-xs">{selectedNature.description}</p><p className="text-xs text-[#6B5A42]">{translate(BIOMES[selectedNature.biome]?.name)}</p></section>}
             {/* Selected Settlement Card */}
             {selectedCity && (
               <section className="space-y-3">
@@ -714,12 +682,12 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                       {POLITY_LABELS[selectedCity.polityType].name} · {selectedCity.foundedYear} г.
                     </div>
                     <h3 className="font-display text-2xl font-bold text-[#1B1610] mt-0.5 truncate">
-                      {selectedCity.name}
+                      {translate(selectedCity.name)}
                     </h3>
                     <div className="text-xs text-[#5C4B35] mt-0.5 flex flex-wrap items-center gap-x-2">
                       <span>
                         {selectedCityRegion
-                          ? <button className="underline decoration-dotted text-[#854D0E]" onClick={()=>onNavigate?.({tab:'states',regionId:selectedCityRegion.id})}>Государство: {selectedCityRegion.name}</button>
+                          ? <button className="underline decoration-dotted text-[#854D0E]" onClick={()=>onNavigate?.({tab:'states',regionId:selectedCityRegion.id})}>Государство: {translate(selectedCityRegion.name)}</button>
                           : selectedCity.polityType === 'city_state'
                           ? 'Суверенный город-государство'
                           : 'Свободное поселение без привязки к государству'}
@@ -746,11 +714,11 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
 
                 <div className="grid grid-cols-2 gap-y-2 gap-x-3 text-xs py-2.5 border-y border-[#E6D9BD]">
                   <div>
-                    <span className="text-[#6B5A42]">Раса:</span>{' '}
+                    <span className="text-[#6B5A42]">{translate("Раса:")}</span>{' '}
                     {onNavigate && selectedCityRace ? (
                       <CrossLink
                         tone="indigo"
-                        label={selectedCityRace.name}
+                        label={translate(selectedCityRace.name)}
                         onClick={() =>
                           onNavigate({
                             tab: 'catalog',
@@ -762,13 +730,13 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                     ) : (
                       <span className="font-medium text-[#1B1610]">{selectedCityRace?.name}</span>
                     )}
-                    {selectedCitySecRace ? ` + ${selectedCitySecRace.pluralName}` : ''}
+                    {selectedCitySecRace ? ` + ${translate(selectedCitySecRace.pluralName)}` : ''}
                   </div>
                   <div>
-                    <span className="text-[#6B5A42]">Эпоха:</span>{' '}
+                    <span className="text-[#6B5A42]">{translate("Эпоха:")}</span>{' '}
                     {onNavigate && selectedCityEra ? (
                       <CrossLink
-                        label={selectedCityEra.shortName}
+                        label={translate(selectedCityEra.shortName)}
                         onClick={() =>
                           onNavigate({
                             tab: 'catalog',
@@ -782,11 +750,11 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                     )}
                   </div>
                   <div>
-                    <span className="text-[#6B5A42]">Идеология:</span>{' '}
+                    <span className="text-[#6B5A42]">{translate("Идеология:")}</span>{' '}
                     {onNavigate && selectedCityIdeology ? (
                       <CrossLink
                         tone="indigo"
-                        label={selectedCityIdeology.shortName}
+                        label={translate(selectedCityIdeology.shortName)}
                         onClick={() =>
                           onNavigate({
                             tab: 'catalog',
@@ -802,11 +770,11 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                     )}
                   </div>
                   <div>
-                    <span className="text-[#6B5A42]">Религия:</span>{' '}
+                    <span className="text-[#6B5A42]">{translate("Религия:")}</span>{' '}
                     {onNavigate && selectedCityReligion ? (
                       <CrossLink
                         tone="rust"
-                        label={selectedCityReligion.shortName}
+                        label={translate(selectedCityReligion.shortName)}
                         onClick={() =>
                           onNavigate({
                             tab: 'scriptures',
@@ -831,7 +799,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                       <span>Причины и последствия ({selectedCity.rebellionScore}% мятеж)</span>
                       {onNavigate && (
                         <CrossLink
-                          label="Механики"
+                          label={translate("Механики")}
                           onClick={() => onNavigate({ tab: 'catalog', category: 'causality' })}
                         />
                       )}
@@ -876,7 +844,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                             className="w-2.5 h-2.5 rounded-xs"
                             style={{ backgroundColor: al.color }}
                           />
-                          {al.name} · {al.kindLabel}
+                          {translate(al.name)} · {translate(al.kindLabel)}
                         </div>
                         <p className="text-[11px] text-[#5C4B35] mt-0.5">{al.treatyText}</p>
                       </div>
@@ -895,7 +863,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                         <CrossLink
                           tone="emerald"
                           prefix="Стихия:"
-                          label={`${selectedCityElem.nameRu} (${selectedCityElem.nameEn})`}
+                          label={`${translate(selectedCityElem.nameRu)} (${selectedCityElem.nameEn})`}
                           onClick={() =>
                             onNavigate({
                               tab: 'catalog',
@@ -906,7 +874,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                         />
                       ) : (
                         <span>
-                          Стихия: {selectedCityElem.nameRu} ({selectedCityElem.nameEn})
+                          Стихия: {translate(selectedCityElem.nameRu)} ({selectedCityElem.nameEn})
                         </span>
                       )}
                     </div>
@@ -919,7 +887,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                   onClick={() => onOpenCity(selectedCity)}
                   className="w-full min-h-[44px] py-2.5 px-4 text-xs font-semibold text-white bg-[#854D0E] rounded-lg hover:bg-[#713F12] transition-colors"
                 >
-                  Открыть подробный план и гимн
+                  {translate("Открыть подробный план и гимн")}
                 </button>
               </section>
             )}
@@ -928,10 +896,10 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
             {selectedGreatPlace && (
               <section className="space-y-2.5 p-3 rounded-lg bg-[#F3E9D2] border border-[#CBB68B]">
                 <div className="text-xs font-semibold text-[#9A3412]">
-                  {selectedGreatPlace.kindLabel} · {selectedGreatPlace.statusLabel}
+                  {translate(selectedGreatPlace.kindLabel)} · {translate(selectedGreatPlace.statusLabel)}
                 </div>
                 <h3 className="font-display text-2xl font-bold text-[#1B1610]">
-                  {selectedGreatPlace.name}
+                  {translate(selectedGreatPlace.name)}
                 </h3>
                 <p className="text-xs text-[#3B2F21] leading-relaxed">
                   {selectedGreatPlace.description}
@@ -940,7 +908,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                   {selectedGreatPlace.historyNote}
                 </p>
                 <div className="text-xs text-[#713F12] bg-[#FAF6EC] p-2 rounded-lg border border-[#E0CFA8]">
-                  <strong>Причинное влияние:</strong> {selectedGreatPlace.causalImpact}
+                  <strong>{translate("Причинное влияние:")}</strong> {selectedGreatPlace.causalImpact}
                 </div>
                 {onNavigate && (
                   <div className="flex flex-wrap gap-3 text-xs pt-1">
@@ -966,13 +934,13 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                   Континент · {selectedContinent.separationEra}
                 </div>
                 <h3 className="font-display text-2xl font-bold text-[#1B1610]">
-                  {selectedContinent.name}
+                  {translate(selectedContinent.name)}
                 </h3>
                 <p className="text-xs text-[#3B2F21] leading-relaxed">
                   {selectedContinent.separationCause}
                 </p>
                 <p className="text-xs text-[#5C4B35] leading-relaxed">
-                  <strong>Самобытность:</strong> {selectedContinent.culturalDivergence}
+                  <strong>{translate("Самобытность:")}</strong> {selectedContinent.culturalDivergence}
                 </p>
                 {onNavigate && (
                   <CrossLink
@@ -992,13 +960,13 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
             {/* Selected Alliance Card */}
             {selectedAlliance && (
               <section className="space-y-2.5 p-3 rounded-lg bg-[#F3E9D2] border border-[#CBB68B]">
-                <div className="text-xs text-[#6B5A42]">{selectedAlliance.kindLabel}</div>
+                <div className="text-xs text-[#6B5A42]">{translate(selectedAlliance.kindLabel)}</div>
                 <h3 className="font-display text-2xl font-bold text-[#1B1610] flex items-center gap-2">
                   <span
                     className="w-3.5 h-3.5 rounded-xs"
                     style={{ backgroundColor: selectedAlliance.color }}
                   />
-                  {selectedAlliance.name}
+                  {translate(selectedAlliance.name)}
                 </h3>
                 <p className="text-xs text-[#3B2F21] leading-relaxed">
                   {selectedAlliance.treatyText}
@@ -1020,7 +988,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                         }}
                         className="min-h-[36px] px-2.5 py-1 text-xs font-medium bg-[#FAF6EC] border border-[#CBB68B] rounded-md text-[#1B1610] hover:bg-white"
                       >
-                        {m.name}
+                        {translate(m.name)}
                       </button>
                     );
                   })}
@@ -1035,17 +1003,17 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                   const el = getElemental(selectedNode.elementalId);
                   return (
                     <>
-                      <div className="text-xs text-[#6B5A42]">Источник стихийной силы</div>
+                      <div className="text-xs text-[#6B5A42]">{translate("Источник стихийной силы")}</div>
                       <h3 className="font-display text-2xl font-bold text-[#1B1610] flex items-center gap-2">
                         <span
                           className="w-3.5 h-3.5 rounded-xs"
                           style={{ backgroundColor: el.color }}
                         />
-                        {el.nameRu} ({el.nameEn})
+                        {translate(el.nameRu)} ({el.nameEn})
                       </h3>
                       <p className="text-xs font-medium text-[#5C4B35]">{el.epithet}</p>
                       <p className="text-xs leading-relaxed text-[#3B2F21]">
-                        {el.urbanTrait} Исток формирует ближайший биом «{BIOMES[el.biomeAffinity].name}».
+                        {el.urbanTrait} Исток формирует ближайший биом «{translate(BIOMES[el.biomeAffinity].name)}».
                       </p>
                       {onNavigate && (
                         <CrossLink
@@ -1101,14 +1069,14 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                   >
                     <span className="truncate font-medium text-[#1B1610]">
                       {gp.status === 'lost' ? '† ' : '❖ '}
-                      {gp.name}
+                      {translate(gp.name)}
                     </span>
                     <span
                       className={`text-[10px] shrink-0 ${
                         gp.status === 'lost' ? 'text-[#9A3412]' : 'text-[#6B5A42]'
                       }`}
                     >
-                      {gp.statusLabel}
+                      {translate(gp.statusLabel)}
                     </span>
                   </button>
                 ))}
@@ -1117,7 +1085,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
 
             <hr className="border-[#E4D5B7]" />
 
-            <details className="space-y-2"><summary className="text-sm font-semibold cursor-pointer">Природные объекты ({nature.length})</summary><div className="grid gap-1 max-h-64 overflow-auto">{nature.map(n=><button className="text-left rounded-md px-2 py-1.5 text-xs bg-[#F5ECD7] hover:bg-[#EFE1C0]" key={n.id} onClick={()=>{setShowNature(true);selectNature(n);}}>{n.name}</button>)}</div></details>
+            <details className="space-y-2"><summary className="text-sm font-semibold cursor-pointer">Природные объекты ({nature.length})</summary><div className="grid gap-1 max-h-64 overflow-auto">{nature.map(n=><button className="text-left rounded-md px-2 py-1.5 text-xs bg-[#F5ECD7] hover:bg-[#EFE1C0]" key={n.id} onClick={()=>{setShowNature(true);selectNature(n);}}>{translate(n.name)}</button>)}</div></details>
             {/* Settlements Filter & Quick List */}
             <section className="space-y-2.5">
               <div className="flex items-center justify-between gap-2">
@@ -1174,7 +1142,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                       <div className="flex items-center gap-2 min-w-0">
                         <HeraldryEmblem spec={c.heraldry} variant="shield" size={20} />
                         <div className="min-w-0">
-                          <div className="truncate">{c.name}</div>
+                          <div className="truncate">{translate(c.name)}</div>
                           <div className="text-[10px] text-[#6B5A42] truncate">
                             {POLITY_LABELS[c.polityType].name} · {race?.pluralName}
                           </div>
@@ -1185,7 +1153,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                           className="w-2 h-2 rounded-xs"
                           style={{ backgroundColor: el.color }}
                         />
-                        {el.nameRu}
+                        {translate(el.nameRu)}
                       </span>
                     </button>
                   );
@@ -1203,7 +1171,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
             <div className="flex items-center justify-between px-4 sm:px-5 py-3.5 border-b border-[#E4D5B7] bg-[#F5ECD7]">
               <div>
                 <h2 className="font-display text-xl sm:text-2xl font-bold text-[#1B1610]">
-                  Кодекс ста стихий и первосил
+                  {translate("Кодекс ста стихий и первосил")}
                 </h2>
                 <p className="text-xs text-[#6B5A42]">
                   Полный свод элементалей, питающих биомы мира, священные тексты и планировку поселений.
@@ -1219,21 +1187,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
               </button>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-4 sm:p-5 grid grid-cols-1 md:grid-cols-2 gap-6 atelier-scroll">
-              <div className="space-y-3">
-                <div className="text-xs font-semibold text-[#1B1610]">
-                  Скрижаль первосил (оригинальный атлас)
-                </div>
-                <div className="rounded-lg overflow-hidden border border-[#CBB68B] bg-[#111]">
-                  <img
-                    src="/assets/aistudio/ca0895c7235a37f81fe45e722f80a8ce_dd2c7bf2.jpg"
-                    alt="Таблица ста стихий и сил элементалей"
-                    referrerPolicy="no-referrer"
-                    className="w-full h-auto object-contain"
-                  />
-                </div>
-              </div>
-
+            <div className="flex-1 overflow-y-auto p-4 sm:p-5 grid grid-cols-1 gap-6 atelier-scroll">
               <div className="space-y-2">
                 <div className="text-xs font-semibold text-[#1B1610]">
                   Толкование стихий для градостроения ({ELEMENTALS.length})
@@ -1250,10 +1204,10 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                             className="w-2.5 h-2.5 rounded-xs"
                             style={{ backgroundColor: el.color }}
                           />
-                          {el.nameRu} · {el.nameEn}
+                          {translate(el.nameRu)} · {el.nameEn}
                         </span>
                         <span className="text-[11px] text-[#6B5A42]">
-                          {BIOMES[el.biomeAffinity].name}
+                          {translate(BIOMES[el.biomeAffinity].name)}
                         </span>
                       </div>
                       <p className="text-[11px] text-[#4E3E2A] mt-1 leading-relaxed">

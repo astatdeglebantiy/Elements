@@ -1,3 +1,4 @@
+import {tr as translate} from "../i18n";
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ERAS,
@@ -68,14 +69,14 @@ function renderManifestBadge(
   }
   return (
     <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium border border-[#CBB68B] bg-[#FAF6EC] text-[#6B5A42]">
-      Не возникло в этом мире
+      {translate("Не возникло в этом мире")}
     </span>
   );
 }
 
 function MoreCities({cities,limit,onNavigate}:{cities:WorldCityPin[];limit:number;onNavigate:CatalogViewProps['onNavigate']}){
   const [open,setOpen]=useState(false);
-  return <>{cities.slice(0,open?cities.length:limit).map(c=><CrossLink key={c.id} label={c.name} onClick={()=>onNavigate({tab:'world',focusCityId:c.id})}/>)}
+  return <>{cities.slice(0,open?cities.length:limit).map(c=><CrossLink key={c.id} label={translate(c.name)} onClick={()=>onNavigate({tab:'world',focusCityId:c.id})}/>)}
     {cities.length>limit&&<button type="button" aria-expanded={open} onClick={()=>setOpen(v=>!v)} className="text-[#854D0E] underline decoration-dotted font-medium">{open?'Свернуть':`+ ещё ${cities.length-limit}`}</button>}</>;
 }
 
@@ -231,6 +232,9 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
 
   const causalityMatches = useMemo(() => {
     const map: Record<string, WorldCityPin[]> = {
+      reserves: world.cities.filter(c=>c.traditions.includes('seed_banks')||c.traditions.includes('winter_stores')),
+      guest_right: world.cities.filter(c=>c.traditions.includes('guest_right')),
+      water_management: world.cities.filter(c=>c.traditions.includes('water_councils')||c.traditions.includes('flood_levees')),
       rebellion_catacombs: world.cities.filter((c) => c.rebellionScore >= 52),
       ocean_isolation: world.cities.filter(
         (c) => c.isolationLevel === 'isolated_ocean' || c.ideology === 'hermetic'
@@ -293,7 +297,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
         <aside className="lg:col-span-3 bg-[#FAF6EC] border border-[#D4C39C] rounded-xl p-3.5 space-y-3 lg:sticky lg:top-18">
           <div>
             <h1 className="font-display text-2xl font-bold text-[#1B1610]">
-              Вечный Каталог
+              {translate("Вечный Каталог")}
             </h1>
             <p className="text-xs text-[#5C4B35] mt-0.5 leading-relaxed">
               Неизменный фундаментальный лор и законы механик, соотнесённые с тем, что реально возникло в мире{' '}
@@ -307,26 +311,26 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Поиск по канону..."
+              placeholder={translate("Поиск по канону...")}
               className="w-full min-h-[40px] sm:min-h-[34px] pl-8 pr-3 py-1.5 text-xs bg-[#F5ECD7] border border-[#CBB68B] rounded-lg focus:outline-none focus:border-[#854D0E]"
             />
           </div>
 
-          <div className="grid grid-cols-2 lg:grid-cols-1 gap-1">
-            {categories.map((cat) => {
+          <div className="space-y-3">
+            {([{name:'География',ids:['continents','great_places','elementals']},{name:'Общество',ids:['races','eras','ideologies','religions','traditions','polities']},{name:'Механики',ids:['symbols','causality']}]).map(group=><div key={group.name}><h3 className="text-xs font-semibold uppercase tracking-wider text-[#6B5A42] mb-1">{translate(group.name)}</h3><div className="grid grid-cols-2 lg:grid-cols-1 gap-1">{categories.filter(cat=>group.ids.includes(cat.id)).map((cat) => {
               const active = category === cat.id;
               return (
                 <button
                   key={cat.id}
                   type="button"
-                  onClick={() => setCategory(cat.id)}
+                  onClick={() => {setCategory(cat.id);setSearch('');setExistenceFilter('all');}}
                   className={`min-h-[40px] sm:min-h-[34px] flex items-center justify-between px-3 py-1.5 rounded-lg text-xs font-medium transition-colors text-left ${
                     active
                       ? 'bg-[#854D0E] text-white'
                       : 'bg-[#F5ECD7] text-[#1B1610] hover:bg-[#EDE0C4]'
                   }`}
                 >
-                  <span className="truncate">{cat.label}</span>
+                  <span className="truncate">{translate(cat.label)}</span>
                   {cat.count && (
                     <span
                       className={`text-[11px] font-mono-tabular ml-1.5 shrink-0 ${
@@ -338,7 +342,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                   )}
                 </button>
               );
-            })}
+            })}</div></div>)}
           </div>
         </aside>
 
@@ -366,7 +370,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                         : 'bg-[#FAF6EC] text-[#3B2F21] border-[#CBB68B] hover:bg-white'
                     }`}
                   >
-                    {opt.label}
+                    {translate(opt.label)}
                   </button>
                 ))}
               </div>
@@ -379,10 +383,10 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
               <div className="border-b border-[#E4D5B7] pb-4">
                 <div className="text-xs text-[#6B5A42] flex items-center gap-1.5">
                   <Compass className="w-3.5 h-3.5 text-[#854D0E]" />
-                  Фундаментальный лор, картография и законы Вселенной
+                  {translate("Фундаментальный лор, картография и законы Вселенной")}
                 </div>
                 <h2 className="font-display text-3xl font-bold text-[#1B1610] mt-1">
-                  Канон мира, условные знаки и устройство механик
+                  {translate("Канон мира, условные знаки и устройство механик")}
                 </h2>
                 <p className="text-sm text-[#5C4B35] mt-1">
                   Этот свод не меняется при пересоздании мира. Но рядом с каждым законом видны ссылки на то, как он проявился в текущем мире {world.worldName}.
@@ -448,12 +452,12 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                     },
                   ].map((stat) => (
                     <button
-                      key={stat.label}
+                      key={translate(stat.label)}
                       type="button"
                       onClick={() => setCategory(stat.cat)}
                       className="p-2.5 rounded-lg bg-[#FAF6EC] border border-[#D4C39C] hover:border-[#854D0E] text-left transition-colors"
                     >
-                      <div className="text-[11px] text-[#6B5A42]">{stat.label}</div>
+                      <div className="text-[11px] text-[#6B5A42]">{translate(stat.label)}</div>
                       <div className="text-base font-bold font-mono-tabular text-[#1B1610]">
                         {stat.val}
                       </div>
@@ -465,7 +469,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
               {/* System Mechanics Guides */}
               <div className="space-y-3">
                 <h3 className="text-sm font-semibold text-[#1B1610]">
-                  Как работают ключевые системы симуляции
+                  {translate("Как работают ключевые системы симуляции")}
                 </h3>
                 <div className="grid grid-cols-1 gap-3">
                   {SYSTEM_MECHANICS_GUIDE.map((guide) => (
@@ -491,7 +495,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
 
               {/* World Map Icons */}
               <div className="space-y-3">
-                <h3 className="text-sm font-semibold text-[#1B1610]">Знаки карты мира</h3>
+                <h3 className="text-sm font-semibold text-[#1B1610]">{translate("Знаки карты мира")}</h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {WORLD_MAP_ICONS_CODEX.map((item) => (
                     <div
@@ -515,12 +519,12 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
               {/* City Map Zones & Layers */}
               <div className="space-y-3">
                 <h3 className="text-sm font-semibold text-[#1B1610]">
-                  Зоны и слои на плане поселения
+                  {translate("Зоны и слои на плане поселения")}
                 </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5 text-xs">
                   {CITY_ZONES_CODEX.map((z) => (
                     <div
-                      key={z.name}
+                      key={translate(z.name)}
                       className="p-2.5 rounded-lg bg-[#F5ECD7] border border-[#E0CFA8] flex items-center gap-2.5"
                     >
                       <span
@@ -528,7 +532,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                         style={{ backgroundColor: z.color }}
                       />
                       <div className="min-w-0">
-                        <div className="font-semibold text-[#1B1610] truncate">{z.name}</div>
+                        <div className="font-semibold text-[#1B1610] truncate">{translate(z.name)}</div>
                         <div className="text-[11px] text-[#5C4B35] truncate">{z.desc}</div>
                       </div>
                     </div>
@@ -539,7 +543,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
               {/* Biomes & Terrains */}
               <div className="space-y-3">
                 <h3 className="text-sm font-semibold text-[#1B1610]">
-                  Биомы мира и природные ландшафты городов
+                  {translate("Биомы мира и природные ландшафты городов")}
                 </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5 text-xs">
                   {Object.values(BIOMES).map((b) => {
@@ -554,7 +558,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                           style={{ backgroundColor: b.color }}
                         />
                         <div className="min-w-0">
-                          <div className="font-semibold text-[#1B1610]">{b.name}</div>
+                          <div className="font-semibold text-[#1B1610]">{translate(b.name)}</div>
                           <div className="text-[11px] text-[#5C4B35]">{b.desc}</div>
                           {b.id !== 'deep_ocean' && b.id !== 'shallow_sea' && (
                             <div className="text-[10px] font-mono-tabular text-[#6B5A42] mt-0.5">
@@ -572,7 +576,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                       key={tr.id}
                       className="p-2.5 rounded-lg bg-[#F5ECD7] border border-[#E0CFA8]"
                     >
-                      <div className="font-semibold text-[#1B1610]">{tr.name}</div>
+                      <div className="font-semibold text-[#1B1610]">{translate(tr.name)}</div>
                       <div className="text-[11px] text-[#5C4B35] mt-0.5">{tr.desc}</div>
                     </div>
                   ))}
@@ -617,15 +621,15 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                       </div>
                       <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs pt-1">
                         <div>
-                          <div className="font-semibold text-[#854D0E]">Причина (Условие)</div>
+                          <div className="font-semibold text-[#854D0E]">{translate("Причина (Условие)")}</div>
                           <p className="text-[#3B2F21] mt-0.5 leading-relaxed">{m.trigger}</p>
                         </div>
                         <div>
-                          <div className="font-semibold text-[#9A3412]">Следствие</div>
+                          <div className="font-semibold text-[#9A3412]">{translate("Следствие")}</div>
                           <p className="text-[#3B2F21] mt-0.5 leading-relaxed">{m.effect}</p>
                         </div>
                         <div>
-                          <div className="font-semibold text-[#0F766E]">Отражение на карте</div>
+                          <div className="font-semibold text-[#0F766E]">{translate("Отражение на карте")}</div>
                           <p className="text-[#3B2F21] mt-0.5 leading-relaxed">{m.mapSignal}</p>
                         </div>
                       </div>
@@ -740,7 +744,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                               className="w-3 h-3 rounded-xs shrink-0"
                               style={{ backgroundColor: cont.color }}
                             />
-                            Проявление в мире {world.worldName}: {cont.name} ({cont.separationEra})
+                            Проявление в мире {world.worldName}: {translate(cont.name)} ({cont.separationEra})
                           </div>
                           <p className="text-[#5C4B35]">{cont.separationCause}</p>
                           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -754,7 +758,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                                 <CrossLink
                                   key={g.id}
                                   tone="rust"
-                                  label={`${g.name} (${g.statusLabel})`}
+                                  label={`${translate(g.name)} (${translate(g.statusLabel)})`}
                                   onClick={() =>
                                     g.status === 'lost'
                                       ? onNavigate({ tab: 'history', category: 'great_place' })
@@ -779,7 +783,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
               <div className="border-b border-[#E4D5B7] pb-4">
                 <div className="text-xs text-[#6B5A42] flex items-center gap-1.5">
                   <Landmark className="w-3.5 h-3.5 text-[#854D0E]" />
-                  12 вечных архетипов древних чудес вне городских стен
+                  {GREAT_PLACE_ARCHETYPES.length} архетипов древних чудес вне городских стен
                 </div>
                 <h2 className="font-display text-3xl font-bold text-[#1B1610] mt-1">
                   Великие места Канона ({worldIndex.greatPlaceKindSet.size} из{' '}
@@ -840,7 +844,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                             {arch.categoryLabel}
                           </div>
                           <h3 className="font-display text-xl font-bold text-[#1B1610] mt-0.5">
-                            {arch.name}
+                            {translate(arch.name)}
                           </h3>
                         </div>
                         {renderManifestBadge(Boolean(gp), world.worldName, gp?.statusLabel)}
@@ -869,7 +873,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                             {race && (
                               <CrossLink
                                 prefix="Зодчие:"
-                                label={race.pluralName}
+                                label={translate(race.pluralName)}
                                 tone="indigo"
                                 onClick={() =>
                                   onNavigate({
@@ -883,7 +887,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                             {elem && (
                               <CrossLink
                                 prefix="Стихия:"
-                                label={elem.nameRu}
+                                label={translate(elem.nameRu)}
                                 tone="emerald"
                                 onClick={() =>
                                   onNavigate({
@@ -896,7 +900,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                             )}
                             {cont && (
                               <CrossLink
-                                label={cont.label}
+                                label={translate(cont.label)}
                                 onClick={() =>
                                   onNavigate({ tab: 'world', focusContinentId: cont.id })
                                 }
@@ -964,7 +968,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                           <div className="mb-1">
                             {renderManifestBadge(exists, world.worldName)}
                           </div>
-                          <h3 className="font-display text-2xl font-bold text-[#1B1610]">{r.name}</h3>
+                          <h3 className="font-display text-2xl font-bold text-[#1B1610]">{translate(r.name)}</h3>
                           <div className="text-[11px] text-[#6B5A42]">
                             Бонус к науке: {r.scienceBonus >= 0 ? `+${r.scienceBonus}` : r.scienceBonus}
                           </div>
@@ -976,7 +980,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                           onClick={() => onNavigate({ tab: 'city', applyRaceId: r.id })}
                           className="disabled:opacity-40 disabled:cursor-not-allowed min-h-[34px] px-2.5 py-1 text-[11px] font-semibold bg-[#854D0E] text-white rounded-md hover:bg-[#713F12] shrink-0"
                         >
-                          Заселить город
+                          {translate("Заселить город")}
                         </button>}
                       </div>
                       <p className="text-xs text-[#3B2F21] leading-relaxed">{r.desc}</p>
@@ -990,7 +994,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                             <CrossLink
                               key={idId}
                               tone="indigo"
-                              label={meta.shortName}
+                              label={translate(meta.shortName)}
                               onClick={() =>
                                 onNavigate({ tab: 'catalog', category: 'ideologies', itemId: idId })
                               }
@@ -1004,7 +1008,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                             <CrossLink
                               key={relId}
                               tone="rust"
-                              label={meta.shortName}
+                              label={translate(meta.shortName)}
                               onClick={() =>
                                 onNavigate({
                                   tab: 'scriptures',
@@ -1064,11 +1068,11 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                             </span>
                           </div>
                           <h3 className="font-display text-2xl font-bold text-[#1B1610]">
-                            {er.name}
+                            {translate(er.name)}
                           </h3>
                           <p className="text-xs text-[#3B2F21]">{er.desc}</p>
                           <div className="text-[11px] text-[#5C4B35]">
-                            <strong>Фортификация:</strong> {er.wallUpgrade}
+                            <strong>{translate("Фортификация:")}</strong> {er.wallUpgrade}
                           </div>
                         </div>
                         {editable&&<button
@@ -1078,7 +1082,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                           onClick={() => onNavigate({ tab: 'city', applyEraId: er.id })}
                           className="disabled:opacity-40 disabled:cursor-not-allowed min-h-[38px] px-3.5 py-1.5 text-xs font-semibold bg-[#854D0E] text-white rounded-lg hover:bg-[#713F12] shrink-0"
                         >
-                          Перенести город в эпоху
+                          {translate("Перенести город в эпоху")}
                         </button>}
                       </div>
                       {renderCityLinks(citiesHere, 'Поселения этой эпохи:')}
@@ -1127,7 +1131,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                               : item.scienceModifier}
                           </div>
                           <h3 className="font-display text-xl font-bold text-[#1B1610]">
-                            {item.name}
+                            {translate(item.name)}
                           </h3>
                         </div>
                         {editable&&<button
@@ -1137,7 +1141,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                           onClick={() => onNavigate({ tab: 'city', applyIdeology: item.id })}
                           className="disabled:opacity-40 disabled:cursor-not-allowed min-h-[34px] px-2.5 py-1 text-[11px] font-semibold bg-[#1E40AF] text-white rounded-md hover:bg-[#1E3A8A] shrink-0"
                         >
-                          Применить
+                          {translate("Применить")}
                         </button>}
                       </div>
                       <p className="text-xs italic text-[#5C4B35]">{item.subtitle}</p>
@@ -1182,7 +1186,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                             {renderManifestBadge(exists, world.worldName)}
                           </div>
                           <h3 className="font-display text-xl font-bold text-[#1B1610]">
-                            {item.name}
+                            {translate(item.name)}
                           </h3>
                           <p className="text-[11px] italic text-[#5C4B35]">{item.subtitle}</p>
                         </div>
@@ -1193,7 +1197,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                           onClick={() => onNavigate({ tab: 'city', applyReligion: item.id })}
                           className="disabled:opacity-40 disabled:cursor-not-allowed min-h-[34px] px-2.5 py-1 text-[11px] font-semibold bg-[#9A3412] text-white rounded-md hover:bg-[#7C2D12] shrink-0"
                         >
-                          Применить
+                          {translate("Применить")}
                         </button>}
                       </div>
                       <p className="text-xs text-[#3B2F21] leading-relaxed">{item.mapEffect}</p>
@@ -1244,7 +1248,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                             {renderManifestBadge(exists, world.worldName)}
                           </div>
                           <h3 className="font-display text-xl font-bold text-[#1B1610]">
-                            {t.name}
+                            {translate(t.name)}
                           </h3>
                         </div>
                         {editable&&<button
@@ -1254,7 +1258,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                           onClick={() => onNavigate({ tab: 'city', applyTradition: t.id })}
                           className="disabled:opacity-40 disabled:cursor-not-allowed min-h-[34px] px-2.5 py-1 text-[11px] font-semibold bg-[#0F766E] text-white rounded-md hover:bg-[#115E59] shrink-0"
                         >
-                          Добавить в город
+                          {translate("Добавить в город")}
                         </button>}
                       </div>
                       <p className="text-xs text-[#3B2F21] leading-relaxed">{t.mapEffect}</p>
@@ -1284,22 +1288,13 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                   onChange={(e) => setElemFamily(e.target.value as ElementalCategory | 'all')}
                   className="min-h-[38px] px-3 py-1.5 text-xs font-medium bg-[#F5ECD7] border border-[#CBB68B] rounded-lg text-[#1B1610]"
                 >
-                  <option value="all">Все семейства стихий</option>
+                  <option value="all">{translate("Все семейства стихий")}</option>
                   {ELEMENTAL_CATEGORIES.map((c) => (
                     <option key={c.id} value={c.id}>
-                      {c.name}
+                      {translate(c.name)}
                     </option>
                   ))}
                 </select>
-              </div>
-
-              <div className="rounded-xl overflow-hidden border border-[#CBB68B] bg-[#111] max-w-md">
-                <img
-                  src="/assets/aistudio/ca0895c7235a37f81fe45e722f80a8ce_dd2c7bf2.jpg"
-                  alt="Скрижаль 100 стихий и сил элементалей"
-                  referrerPolicy="no-referrer"
-                  className="w-full h-auto object-contain"
-                />
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -1325,7 +1320,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                               className="w-3 h-3 rounded-xs shrink-0"
                               style={{ backgroundColor: el.color }}
                             />
-                            {el.nameRu} ({el.nameEn})
+                            {translate(el.nameRu)} ({el.nameEn})
                           </div>
                           <div className="text-[11px] italic text-[#6B5A42] mt-0.5">
                             {el.epithet}
@@ -1338,12 +1333,12 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                           onClick={() => onNavigate({ tab: 'city', applyElementalId: el.id })}
                           className="min-h-[32px] px-2.5 py-1 text-[11px] font-semibold bg-[#1B1610] text-white rounded-md hover:bg-[#3B2F21] shrink-0"
                         >
-                          В город
+                          {translate("В город")}
                         </button>}
                       </div>
                       <p className="text-xs text-[#3B2F21] leading-relaxed">{el.urbanTrait}</p>
                       <div className="text-[11px] text-[#5C4B35]">
-                        Родной биом: <strong>{BIOMES[el.biomeAffinity].name}</strong>
+                        {translate("Родной биом:")} <strong>{translate(BIOMES[el.biomeAffinity].name)}</strong>
                       </div>
                       {renderCityLinks(citiesHere, 'Почитается в городах:')}
                     </div>
@@ -1384,7 +1379,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                           onClick={() => onNavigate({ tab: 'city', applyPolityType: pt })}
                           className="min-h-[32px] px-2.5 py-1 text-[11px] font-semibold bg-[#854D0E] text-white rounded-md"
                         >
-                          Выбрать
+                          {translate("Выбрать")}
                         </button>}
                       </div>
                       <p className="text-xs text-[#3B2F21]">{POLITY_LABELS[pt].desc}</p>
@@ -1408,18 +1403,18 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                         className="w-2.5 h-2.5 rounded-xs"
                         style={{ backgroundColor: al.color }}
                       />
-                      {al.name} · {al.kindLabel}
+                      {translate(al.name)} · {translate(al.kindLabel)}
                     </div>
                     <p className="text-[#3B2F21]">{al.treatyText}</p>
                     <div className="flex flex-wrap gap-x-3 gap-y-1 pt-1">
-                      <span className="text-[#6B5A42]">Участники:</span>
+                      <span className="text-[#6B5A42]">{translate("Участники:")}</span>
                       {al.memberCityIds.map((id) => {
                         const pin = world.cities.find((c) => c.id === id);
                         if (!pin) return null;
                         return (
                           <CrossLink
                             key={id}
-                            label={pin.name}
+                            label={translate(pin.name)}
                             onClick={() => onNavigate({ tab: 'world', focusCityId: pin.id })}
                           />
                         );
@@ -1440,7 +1435,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                       className="p-3 rounded-lg bg-[#F5ECD7] border border-[#DECBA1] text-xs space-y-1"
                     >
                       <div className="font-semibold text-[#1B1610]">
-                        {rt.name}{' '}
+                        {translate(rt.name)}{' '}
                         {rt.blockedByIsolation && (
                           <span className="text-[#9A3412]">(Перекрыт океаном)</span>
                         )}

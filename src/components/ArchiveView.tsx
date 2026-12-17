@@ -1,3 +1,4 @@
+import {tr as translate} from "../i18n";
 import React, { useMemo, useState } from 'react';
 import { CityConfig, LayerVisibility, MapThemeId } from '../types/city';
 import { ERAS, IDEOLOGIES, POLITY_LABELS, RACES, RELIGIONS, TERRAINS } from '../data/doctrines';
@@ -70,7 +71,7 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
                 : 'text-[#6B5A42] hover:text-[#1B1610]'
             }`}
           >
-            Сравнение укладов
+            {translate("Сравнение укладов")}
           </button>}
         </div>
       </div>
@@ -80,7 +81,7 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
       ) : cities.length === 0 ? (
         <div className="p-10 sm:p-12 text-center bg-[#FAF6EC] border border-[#D4C39C] rounded-xl">
           <h2 className="font-display text-2xl font-semibold text-[#1B1610]">
-            Архив пока пуст
+            {translate("Архив пока пуст")}
           </h2>
           <p className="text-sm text-[#5C4B35] mt-2 max-w-md mx-auto">
             Откройте любое поселение на вкладке «Город» и нажмите «Сохранить», чтобы добавить его карту и герб в коллекцию.
@@ -110,10 +111,10 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
                         {POLITY_LABELS[city.config.polityType].name} · {era?.shortName}
                       </div>
                       <h3 className="font-display text-2xl font-bold text-[#1B1610] truncate">
-                        {city.config.name}
+                        {translate(city.config.name)}
                       </h3>
                       <div className="text-xs text-[#5C4B35] mt-1">
-                        {race?.name} · {ideology?.shortName} · {religion?.shortName} · {elem.nameRu} · {terrain?.name}
+                        {race?.name} · {ideology?.shortName} · {religion?.shortName} · {translate(elem.nameRu)} · {terrain?.name}
                       </div>
                     </div>
                     <HeraldryEmblem spec={city.heraldry} variant="shield" size={34} />
@@ -124,12 +125,12 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
                       onClick={() => onLoadCity(city.config)}
                       className="min-h-[40px] sm:min-h-[34px] px-3.5 py-1.5 text-xs font-medium text-white bg-[#854D0E] rounded-lg hover:bg-[#713F12] transition-colors"
                     >
-                      Открыть на карте
+                      {translate("Открыть на карте")}
                     </button>
                     <button
                       type="button"
                       onClick={() => onDeleteCity(city.config.id)}
-                      aria-label={`Удалить ${city.config.name}`}
+                      aria-label={`Удалить ${translate(city.config.name)}`}
                       className="min-w-[40px] min-h-[40px] flex items-center justify-center text-[#6B5A42] hover:text-[#DC2626] rounded-md transition-colors"
                     >
                       <Trash2 className="w-4 h-4" />

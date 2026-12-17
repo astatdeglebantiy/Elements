@@ -1,3 +1,4 @@
+import {tr as translate,setLanguage,type Language} from "./i18n";
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   CityConfig,
@@ -29,7 +30,7 @@ import { generateCityName } from './engine/nameGenerator';
 import { generateWorld, type WorldSettings } from './engine/worldGenerator';
 import { simulateWorld, worldAtYear, FINAL_YEAR } from './engine/simulation';
 import { newProject, readProject, applyWorldEdits, type WorldProject } from './engine/worldProject';
-import { WorldControls, SettlementList } from './components/WorldControls';
+import { WorldSetup, WorldTimeline, SettlementList } from './components/WorldControls';
 import { StatesView } from './components/StatesView';
 import { CityMapCanvas } from './components/CityMapCanvas';
 import { ControlDeck } from './components/ControlDeck';
@@ -106,6 +107,9 @@ function pinToConfig(pin: WorldCityPin): CityConfig {
 }
 
 export default function App() {
+  const [language,setLang]=useState<Language>(()=>localStorage.getItem('elements_language')==='en'?'en':'ru');
+  setLanguage(language);
+  useEffect(()=>{localStorage.setItem('elements_language',language);document.documentElement.lang=language;},[language]);
   const [activeTab, setActiveTab] = useState<AppTab>('world');
   const [regionFocus,setRegionFocus]=useState<number|undefined>(undefined);
   const [themeId, setThemeId] = useState<MapThemeId>('parchment');
@@ -131,6 +135,7 @@ export default function App() {
     catch { return newProject(); }
   });
   const [sandbox,setSandbox]=useState(false);
+  const [setup,setSetup]=useState(false);
   const [year,setYear]=useState(FINAL_YEAR);
   const canEdit=sandbox&&year===FINAL_YEAR;
   const [storageError,setStorageError]=useState(false);
@@ -195,7 +200,6 @@ export default function App() {
     if(Object.keys(project.edits).length&&!window.confirm('Текущий мир содержит ручные изменения. Заменить его? Сначала можно экспортировать проект.'))return;
     setProject(next);setYear(FINAL_YEAR);setWorldFocus({});setScriptureTarget(null);setActiveTab('world');
   };
-  const handleGenerateNewWorld = () => replaceProject(newProject(Math.floor(Math.random()*2147483647),project.settings));
   const toggleSandbox=()=>{
     if(sandbox){
       if(activeTab==='city'){const pin=world.cities.find(c=>c.id===config.id)??world.cities[0];if(pin)setConfig(pinToConfig(pin));else setActiveTab('settlements');}
@@ -364,9 +368,9 @@ export default function App() {
   ];
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F4ECD8] text-[#1B1610]">
+    <div className="h-dvh overflow-hidden flex flex-col bg-[#F4ECD8] text-[#1B1610]">
       {/* Strict 3-Zone Top Bar */}
-      <header className="bg-[#FAF4E6] border-b border-[#CBB68B] relative md:sticky md:top-0 z-40">
+      <header className="bg-[#FAF4E6] border-b border-[#CBB68B] relative shrink-0 z-40">
         <div className="max-w-[1440px] mx-auto px-3 sm:px-6 min-h-14 py-2 flex flex-wrap items-center justify-between gap-2">
           <a
             href="#world"
@@ -376,7 +380,7 @@ export default function App() {
             }}
             className="font-display text-xl sm:text-2xl font-bold tracking-tight text-[#1B1610] whitespace-nowrap shrink-0"
           >
-            Атлас Элементов
+            Elements
           </a>
 
           <nav className="hidden md:flex order-last xl:order-none w-full xl:w-auto justify-center flex-wrap items-center gap-2 xl:gap-3 text-sm font-medium">
@@ -391,44 +395,38 @@ export default function App() {
                     : 'text-[#6B5A42] border-transparent hover:text-[#1B1610]'
                 }`}
               >
-                {item.icon}<span className="hidden xl:inline">{item.label}</span><span className="xl:hidden">{item.mobileLabel}</span>
+                {item.icon}<span className="hidden xl:inline">{translate(item.label)}</span><span className="xl:hidden">{translate(item.mobileLabel)}</span>
               </button>
             ))}
           </nav>
 
-          <div className="shrink-0 flex items-center gap-2">
-            <label className="text-xs flex items-center gap-1 cursor-pointer"><input type="checkbox" role="switch" checked={sandbox} onChange={toggleSandbox} className="accent-[#854D0E]"/>Песочница</label>
+          <div className="shrink-0 flex items-center gap-2"><button aria-label="Language" className="text-xs font-semibold border border-[#CBB68B] px-2 py-1 rounded" onClick={()=>setLang(l=>l==='ru'?'en':'ru')}>{language.toUpperCase()}</button>
+            <label className="text-xs flex items-center gap-1 cursor-pointer"><input type="checkbox" role="switch" checked={sandbox} onChange={toggleSandbox} className="accent-[#854D0E]"/>{translate("Песочница")}</label>
             <button
               type="button"
-              onClick={
-                activeTab === 'world' || activeTab === 'states' || activeTab === 'history' || activeTab === 'catalog'
-                  ? handleGenerateNewWorld
-                  : handleRandomCity
-              }
+              onClick={()=>setSetup(true)}
               className="min-h-[40px] sm:min-h-[34px] px-3.5 sm:px-4 py-1.5 text-xs font-semibold text-white bg-[#854D0E] rounded-lg hover:bg-[#713F12] transition-colors whitespace-nowrap shrink-0"
             >
-              {activeTab === 'world' || activeTab === 'states' || activeTab === 'history' || activeTab === 'catalog'
-                ? 'Новый мир'
-                : 'Случайный полис'}
+              {translate("Новый мир")}
             </button>
           </div>
         </div>
       </header>
 
-      <main className="flex-1 min-w-0 pb-16 md:pb-0">
+      {setup&&<WorldSetup project={project} onClose={()=>setSetup(false)} onGenerate={(seed,settings)=>replaceProject(newProject(seed,settings))} onImport={replaceProject}/>}
+      <main className="flex-1 min-h-0 min-w-0 overflow-hidden flex flex-col">
         {storageError&&<p role="alert" className="text-red-800 px-4">Автосохранение недоступно — экспортируйте проект.</p>}
         {(activeTab==='world'||activeTab==='states'||activeTab==='settlements'||activeTab==='history')&&
-          <WorldControls key={project.seed+JSON.stringify(project.settings)} project={project} world={world} year={year} onYear={setYear}
-            onGenerate={(seed,settings:WorldSettings)=>replaceProject(newProject(seed,settings))} onImport={replaceProject}/>}
+          <WorldTimeline world={world} year={year} onYear={setYear}/>}
+        <div key={language} className="flex-1 min-h-0 overflow-y-auto atelier-scroll">
         {activeTab==='settlements'&&<SettlementList world={world} onOpen={handleOpenCityFromWorld} onRandom={handleRandomCity}
-           sandbox={canEdit} sandboxEnabled={sandbox} onToggleSandbox={toggleSandbox} onDelete={deleteSettlement}/>}
+           sandbox={canEdit} onDelete={deleteSettlement}/>}
         {activeTab==='states'&&<StatesView key={regionFocus??'all'} world={world} focusRegionId={regionFocus} onMap={id=>navigateTo({tab:'world',focusCityId:id})} onCity={handleOpenCityFromWorld}/>}
         {activeTab === 'world' && (
           <WorldMapView
             world={world}
             themeId={themeId}
             onThemeChange={setThemeId}
-            onNewWorld={handleGenerateNewWorld}
             onOpenCity={handleOpenCityFromWorld}
             onNavigate={navigateTo}
             activeCityId={config.id}
@@ -439,13 +437,13 @@ export default function App() {
         )}
 
         {activeTab === 'city' && (
-          <div className="max-w-[1440px] mx-auto px-3 sm:px-6 py-3 sm:py-4">
+          <div className="max-w-[1440px] mx-auto px-3 sm:px-6 py-3 sm:py-4 lg:h-full lg:flex lg:flex-col">
             <div className="flex flex-wrap gap-2 mb-3 items-center">
-              <button className="px-3 py-2 border border-[#CBB68B] rounded-lg" onClick={()=>setActiveTab('settlements')}>← Все поселения</button>
-              <label className="inline-flex items-center gap-2 text-sm"><input type="checkbox" role="switch" checked={sandbox} onChange={toggleSandbox}/>Песочница</label>
-              {sandbox&&year===FINAL_YEAR?<button onClick={commitSettlement} className="px-3 py-2 bg-[#854D0E] text-white rounded-lg">Записать в мир</button>:<span className="text-xs text-[#6B5A42]">Просмотр · ручное редактирование доступно в песочнице в современную эпоху.</span>}
+              <button className="px-3 py-2 border border-[#CBB68B] rounded-lg" onClick={()=>setActiveTab('settlements')}>{translate("← Все поселения")}</button>
+
+              {sandbox&&year===FINAL_YEAR?<button onClick={commitSettlement} className="px-3 py-2 bg-[#854D0E] text-white rounded-lg">{translate("Записать в мир")}</button>:<span className="text-xs text-[#6B5A42]">Просмотр · ручное редактирование доступно в песочнице в современную эпоху.</span>}
             </div>
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:h-[calc(100vh-5.5rem)]">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:flex-1 min-h-0">
               <div className="lg:col-span-8 flex flex-col min-h-[400px] sm:min-h-[520px] lg:h-full gap-2">
                 <div className="flex-1 min-h-0">
                   <CityMapCanvas
@@ -464,7 +462,7 @@ export default function App() {
                   <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1">
                     <span className="inline-flex items-center gap-1.5">
                       <span className="w-2.5 h-2.5 rounded-xs bg-[#8A3B1E]" />
-                      Сакральный округ
+                      {translate("Сакральный округ")}
                     </span>
                     <span className="inline-flex items-center gap-1.5">
                       <span className="w-2.5 h-2.5 rounded-xs bg-[#7C3AED]" />
@@ -477,7 +475,7 @@ export default function App() {
                     <CrossLink
                       tone="emerald"
                       prefix="Стихия:"
-                      label={activeElem.nameRu}
+                      label={translate(activeElem.nameRu)}
                       onClick={() =>
                         navigateTo({
                           tab: 'catalog',
@@ -492,7 +490,7 @@ export default function App() {
                       {city.landmarks.length} доминант · {city.bridges.length} мостов
                     </span>
                     <CrossLink
-                      label="Символы"
+                      label={translate("Символы")}
                       onClick={() => navigateTo({ tab: 'catalog', category: 'symbols' })}
                     />
                   </div>
@@ -519,7 +517,6 @@ export default function App() {
           <HistoryView
             world={world}
             chronicle={worldChronicle}
-            onRegenerateWorld={handleGenerateNewWorld}
             onOpenCity={handleOpenCityFromWorld}
             onNavigate={navigateTo}
             initialCategory={historyCat}
@@ -531,7 +528,7 @@ export default function App() {
             world={world}
             editable={canEdit}
             initialReligion={scriptureTarget?.religionId || config.religion}
-            initialCityName={config.name}
+            initialCityName={translate(config.name)}
             initialElementalId={scriptureTarget?.elementalId || config.elementalId}
             initialRaceId={scriptureTarget?.raceId || config.raceId}
             onNavigate={navigateTo}
@@ -559,12 +556,12 @@ export default function App() {
             layers={layers}
           />
         )}
-      </main>
+      </div></main>
 
       {/* Mobile Fixed Bottom Navigation Bar (< md) */}
       <nav
         aria-label="Мобильная навигация"
-        className="md:hidden fixed bottom-0 inset-x-0 h-14 bg-[#FAF4E6]/98 border-t border-[#CBB68B] z-40 grid grid-cols-7"
+        className="md:hidden shrink-0 h-14 bg-[#FAF4E6]/98 border-t border-[#CBB68B] z-40 grid grid-cols-7"
       >
         {navItems.map((item) => {
           const active = activeTab === item.key || (item.key==='settlements'&&activeTab==='city');
@@ -578,7 +575,7 @@ export default function App() {
               }`}
             >
               {item.icon}
-              <span>{item.mobileLabel}</span>
+              <span>{translate(item.mobileLabel)}</span>
             </button>
           );
         })}

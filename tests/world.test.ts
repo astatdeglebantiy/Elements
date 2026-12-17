@@ -259,3 +259,22 @@ test('read-only panels render data instead of sandbox editor buttons',()=>{
   assert.doesNotMatch(scriptures(false),/Новый список|<select/);
   assert.match(scriptures(true),/Новый список/);
 });
+
+test('Terra has three major land masses and elemental lands precede settlement',()=>{
+  for(const seed of [1,42,3084,8923,445566]){
+    const world=generateWorld(seed,{size:1,landform:'terra'});
+    const areas=buildMapGeometry(world).land.geometry.coordinates.map(p=>Math.abs(p[0].slice(1).reduce((s,q,i)=>s+p[0][i][0]*q[1]-q[0]*p[0][i][1],0))/2).sort((a,b)=>b-a);
+    const total=areas.reduce((a,b)=>a+b,0);
+    assert.equal(areas.filter(v=>v/total>.07).length,3);
+    const sources=world.cells.filter(c=>c.elementalSourceId);
+    assert.ok(sources.length>0);
+    for(const c of sources){
+      const node=world.elementalNodes.find(n=>n.id===c.elementalSourceId);
+      assert.ok(node&&c.biome===`elemental_${node.elementalId}`);
+    }
+    for(const city of world.cities){
+      const c=world.cells.find(c=>c.x===city.pos.x&&c.y===city.pos.y);
+      if(c?.elementalSourceId)assert.equal(c.biome,`elemental_${city.elementalId}`);
+    }
+  }
+});

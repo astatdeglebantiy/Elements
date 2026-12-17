@@ -1,3 +1,4 @@
+import {tr as translate} from "../i18n";
 import {RESOURCE_IDS,RESOURCE_NAMES} from '../engine/economy';
 import React, {useState} from 'react';
 import type {WorldMapData,WorldCityPin,WorldRegion} from '../types/world';
@@ -22,38 +23,38 @@ export function StatesView({world,focusRegionId,onMap,onCity}:{world:WorldMapDat
       <h1 className="font-display text-2xl font-bold">Государства ({world.regions.length})</h1>
       <input aria-label="Поиск государства" placeholder="Поиск государства" value={query} onChange={e=>setQuery(e.target.value)} className="min-h-10 px-3 rounded-lg border border-[#CBB68B] bg-[#FAF6EC] text-sm"/>
       <select aria-label="Тип государства" value={filter} onChange={e=>setFilter(e.target.value as typeof filter)} className="min-h-10 px-3 rounded-lg border border-[#CBB68B] bg-[#FAF6EC] text-sm">
-        <option value="all">Все</option><option value="state">Государства</option><option value="city_state">Полисы</option><option value="war">В состоянии войны</option>
+        <option value="all">{translate("Все")}</option><option value="state">{translate("Государства")}</option><option value="city_state">{translate("Полисы")}</option><option value="war">{translate("В состоянии войны")}</option>
       </select>
       <span className="text-sm text-[#6B5A42]">{relations.filter(r=>r.status==='war').length} конфликтов · {world.alliances.length} союзов</span>
     </div>
     <div className="grid lg:grid-cols-[minmax(270px,1fr)_2fr] gap-4 items-start">
       <div className="space-y-2 lg:max-h-[70vh] overflow-auto">
         {states.map(r=><button key={r.id} onClick={()=>setSelected(r.id)} aria-pressed={region?.id===r.id} className={`w-full text-left flex items-center gap-3 p-3 rounded-lg border bg-[#FAF6EC] ${region?.id===r.id?'border-[#854D0E]':'border-[#CBB68B]'}`}>
-          <HeraldryEmblem spec={r.heraldry} variant="shield" size={36}/><span className="min-w-0"><span className="block font-semibold break-words">{r.name}</span><span className="block text-xs text-[#6B5A42]">{name(r)} · {members(r.id).length} посел. · {population(r.id).toLocaleString('ru-RU')} жит.</span></span><span className="ml-auto w-3 h-3 rounded-sm shrink-0" style={{background:r.color}}/>
+          <HeraldryEmblem spec={r.heraldry} variant="shield" size={36}/><span className="min-w-0"><span className="block font-semibold break-words">{translate(r.name)}</span><span className="block text-xs text-[#6B5A42]">{name(r)} · {members(r.id).length} посел. · {population(r.id).toLocaleString('ru-RU')} жит.</span></span><span className="ml-auto w-3 h-3 rounded-sm shrink-0" style={{background:r.color}}/>
         </button>)}
-        {!states.length&&<p className="text-sm text-[#6B5A42]">Нет государств по выбранным условиям.</p>}
+        {!states.length&&<p className="text-sm text-[#6B5A42]">{translate("Нет государств по выбранным условиям.")}</p>}
       </div>
       {region&&<article className="bg-[#FAF6EC] border border-[#CBB68B] rounded-xl p-4 sm:p-6 space-y-5">
         <div className="flex flex-wrap items-center gap-3">
           <HeraldryEmblem spec={region.heraldry} variant="shield" size={56}/><HeraldryEmblem spec={region.heraldry} variant="flag" size={58}/>
-          <div className="min-w-0"><h2 className="font-display text-2xl font-bold break-words">{region.name}</h2><p className="text-sm text-[#6B5A42]">{name(region)}{region.foundedYear!==undefined?` · основано в ${region.foundedYear} г.`:''}</p></div>
-          {capital&&<button className={button+' ml-auto'} onClick={()=>onMap(capital.id)}>На карте</button>}
+          <div className="min-w-0"><h2 className="font-display text-2xl font-bold break-words">{translate(region.name)}</h2><p className="text-sm text-[#6B5A42]">{name(region)}{region.foundedYear!==undefined?` · основано в ${region.foundedYear} г.`:''}</p></div>
+          {capital&&<button className={button+' ml-auto'} onClick={()=>onMap(capital.id)}>{translate("На карте")}</button>}
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 border-y border-[#DFCEAA] py-3 text-sm">
-          <div><div className="text-xs text-[#6B5A42]">Жители</div><strong>{population(region.id).toLocaleString('ru-RU')}</strong></div>
-          <div><div className="text-xs text-[#6B5A42]">Столица</div><strong>{capital?.name??'—'}</strong></div>
-          <div><div className="text-xs text-[#6B5A42]">Стабильность</div><strong>{region.stability!==undefined?`${Math.round(region.stability*100)}%`:'—'}</strong></div>
-          <div><div className="text-xs text-[#6B5A42]">Эпоха</div>{ERAS.find(e=>e.id===region.eraId)?.name}</div>
-          <div><div className="text-xs text-[#6B5A42]">Идеология</div>{IDEOLOGIES.find(e=>e.id===region.ideology)?.name}</div>
-          <div><div className="text-xs text-[#6B5A42]">Религия</div>{RELIGIONS.find(e=>e.id===region.religion)?.name}</div>
+          <div><div className="text-xs text-[#6B5A42]">{translate("Жители")}</div><strong>{population(region.id).toLocaleString('ru-RU')}</strong></div>
+          <div><div className="text-xs text-[#6B5A42]">{translate("Столица")}</div><strong>{capital?.name??'—'}</strong></div>
+          <div><div className="text-xs text-[#6B5A42]">{translate("Стабильность")}</div><strong>{region.stability!==undefined?`${Math.round(region.stability*100)}%`:'—'}</strong></div>
+          <div><div className="text-xs text-[#6B5A42]">{translate("Эпоха")}</div>{ERAS.find(e=>e.id===region.eraId)?.name}</div>
+          <div><div className="text-xs text-[#6B5A42]">{translate("Идеология")}</div>{IDEOLOGIES.find(e=>e.id===region.ideology)?.name}</div>
+          <div><div className="text-xs text-[#6B5A42]">{translate("Религия")}</div>{RELIGIONS.find(e=>e.id===region.religion)?.name}</div>
         </div>
-        <details className="border border-[#DCCB9E] rounded-lg p-3"><summary className="font-semibold cursor-pointer">Хозяйство страны</summary><p className="text-xs text-[#6B5A42] mt-2">Сумма запасов и казны всех поселений, не отдельный государственный бюджет.</p><div className="grid grid-cols-2 gap-2 mt-2 text-xs"><span>Казна поселений</span><strong>{members(region.id).reduce((sum,c)=>sum+(c.economy?.wealth??0),0).toLocaleString('ru-RU')} м.</strong>{RESOURCE_IDS.map(r=><React.Fragment key={r}><span>{RESOURCE_NAMES[r]}</span><span>{members(region.id).reduce((sum,c)=>sum+(c.economy?.resources?.[r].stock??0),0).toLocaleString('ru-RU')} ед.</span></React.Fragment>)}</div></details>
-        <div><h3 className="font-semibold mb-2">Поселения</h3><div className="grid sm:grid-cols-2 gap-2">
-          {members(region.id).sort((a,b)=>(b.population??0)-(a.population??0)).map(c=><button key={c.id} className={button+' text-left flex gap-2 items-center'} onClick={()=>onCity(c)}><HeraldryEmblem spec={c.heraldry} variant="shield" size={24}/><span>{c.name}{c.isCapital?' ★':''}<small className="block text-[#6B5A42]">{c.population?.toLocaleString('ru-RU')} жит.</small></span></button>)}
+        <details className="border border-[#DCCB9E] rounded-lg p-3"><summary className="font-semibold cursor-pointer">{translate("Хозяйство страны")}</summary><p className="text-xs text-[#6B5A42] mt-2">Сумма запасов и казны всех поселений, не отдельный государственный бюджет.</p><div className="grid grid-cols-2 gap-2 mt-2 text-xs"><span>{translate("Казна поселений")}</span><strong>{members(region.id).reduce((sum,c)=>sum+(c.economy?.wealth??0),0).toLocaleString('ru-RU')} м.</strong>{RESOURCE_IDS.map(r=><React.Fragment key={r}><span>{RESOURCE_NAMES[r]}</span><span>{members(region.id).reduce((sum,c)=>sum+(c.economy?.resources?.[r].stock??0),0).toLocaleString('ru-RU')} ед.</span></React.Fragment>)}</div></details>
+        <div><h3 className="font-semibold mb-2">{translate("Поселения")}</h3><div className="grid sm:grid-cols-2 gap-2">
+          {members(region.id).sort((a,b)=>(b.population??0)-(a.population??0)).map(c=><button key={c.id} className={button+' text-left flex gap-2 items-center'} onClick={()=>onCity(c)}><HeraldryEmblem spec={c.heraldry} variant="shield" size={24}/><span>{translate(c.name)}{c.isCapital?' ★':''}<small className="block text-[#6B5A42]">{c.population?.toLocaleString('ru-RU')} жит.</small></span></button>)}
         </div></div>
-        <div><h3 className="font-semibold mb-2">Дипломатия</h3><div className="space-y-2">
-          {links.map(r=>{const other=world.regions.find(s=>s.id===(r.fromRegionId===region.id?r.toRegionId:r.fromRegionId));return other&&<button key={other.id} onClick={()=>setSelected(other.id)} className={button+' w-full text-left flex flex-wrap justify-between items-center gap-2'}><span>{other.name}</span><span className={r.status==='war'?'text-red-800':r.status==='allied'?'text-emerald-800':'text-[#6B5A42]'}>{r.status==='war'?'Война':r.status==='allied'?'Союз':'Нейтралитет'} · {r.score>0?'+':''}{r.score} · с {r.since} г.</span></button>})}
-          {!links.length&&<p className="text-sm text-[#6B5A42]">Нет установленных дипломатических отношений.</p>}
+        <div><h3 className="font-semibold mb-2">{translate("Дипломатия")}</h3><div className="space-y-2">
+          {links.map(r=>{const other=world.regions.find(s=>s.id===(r.fromRegionId===region.id?r.toRegionId:r.fromRegionId));return other&&<button key={other.id} onClick={()=>setSelected(other.id)} className={button+' w-full text-left flex flex-wrap justify-between items-center gap-2'}><span>{translate(other.name)}</span><span className={r.status==='war'?'text-red-800':r.status==='allied'?'text-emerald-800':'text-[#6B5A42]'}>{r.status==='war'?'Война':r.status==='allied'?'Союз':'Нейтралитет'} · {r.score>0?'+':''}{r.score} · с {r.since} г.</span></button>})}
+          {!links.length&&<p className="text-sm text-[#6B5A42]">{translate("Нет установленных дипломатических отношений.")}</p>}
         </div></div>
       </article>}
     </div>

@@ -2,7 +2,7 @@ import type { Point2D } from '../types/city';
 import type {WorldMapData,WorldBiomeId} from '../types/world';
 import { mulberry32 } from './nameGenerator';
 import {landComponents} from './politics';
-export type LabelCandidate={id:string;name:string;x:number;y:number;priority:number;radius?:number;fontSize?:number};
+export type LabelCandidate={id:string;name:string;x:number;y:number;priority:number;radius?:number;fontSize?:number;style?:string};
 export type LabelPlacement=LabelCandidate&{left:number;top:number;width:number;height:number};
 export type MarkerCandidate={id:string;x:number;y:number;radius:number;priority:number};
 type Rect={left:number;top:number;width:number;height:number};

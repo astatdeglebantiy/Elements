@@ -36,15 +36,13 @@ export function createTerrainField(seed:number,landform:Landform){
     add(0.75,0.37,0.19,0.24,'cont_east',0.06);
     add(0.80,0.48,0.13,0.16,'cont_east');
     add(0.52,0.83,0.14,0.105,'cont_south');
-    add(0.35,0.82,0.05,0.07,'cont_south');
+
   }else if(landform==='remote'){
-    add(0.18,0.33,0.15,0.25,'cont_west');
-    add(0.25,0.34,0.13,0.15,'cont_west');
-    add(0.83,0.52,0.13,0.27,'cont_east');
-    add(0.76,0.62,0.11,0.15,'cont_east');
-    add(0.48,0.85,0.11,0.095,'cont_south');
-    add(0.39,0.16,0.045,0.06,'cont_west');
-    add(0.62,0.20,0.04,0.075,'cont_east');
+    add(0.25,0.48,0.22,0.34,'cont_west');
+    add(0.31,0.38,0.16,0.22,'cont_west');
+    add(0.86,0.27,0.11,0.16,'cont_east');
+    add(0.89,0.55,0.09,0.14,'cont_east');
+    add(0.67,0.85,0.10,0.085,'cont_south');
   }else{
     // Dispersed island chains with open water between clusters.
     for(let row=0;row<4;row++)for(let col=0;col<6;col++){
@@ -68,7 +66,12 @@ export function createTerrainField(seed:number,landform:Landform){
     const detail=(fractal(x*17,y*13,seed+701,5)-0.5)*0.16;
     const relief=(fractal(x*7,y*7,seed+903,5)-0.42)*0.17;
     const edge=clamp(Math.min(x,1-x,y,1-y)/0.037,0,1);
-    const elevation=clamp((SEA_LEVEL+best*0.31+detail+relief*Math.max(0,best))*edge,0,1);
+    let elevation=clamp((SEA_LEVEL+best*0.31+detail+relief*Math.max(0,best))*edge,0,1);
+    if(landform==='terra'){
+      // Preserve three separated land masses; only their coastlines vary.
+      if(y<.70&&Math.abs(x-.5)<.055) elevation=Math.min(elevation,SEA_LEVEL-.025+Math.abs(x-.5)*.35);
+      if(Math.abs(y-.70)<.035) elevation=Math.min(elevation,SEA_LEVEL-.023+Math.abs(y-.70)*.5);
+    }
     return {elevation,zone};
   };
 }

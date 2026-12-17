@@ -1,3 +1,4 @@
+import {tr as translate} from "../i18n";
 import React, { useMemo, useState } from 'react';
 import {
   CityConfig,
@@ -95,7 +96,7 @@ export const ComparisonView: React.FC<ComparisonViewProps> = ({
           >
             {TERRAINS.map((t) => (
               <option key={t.id} value={t.id}>
-                {t.name}
+                {translate(t.name)}
               </option>
             ))}
           </select>
@@ -129,7 +130,7 @@ export const ComparisonView: React.FC<ComparisonViewProps> = ({
               >
                 {ERAS.map((er) => (
                   <option key={er.id} value={er.id}>
-                    {er.shortName}
+                    {translate(er.shortName)}
                   </option>
                 ))}
               </select>
@@ -143,7 +144,7 @@ export const ComparisonView: React.FC<ComparisonViewProps> = ({
               >
                 {RACES.map((r) => (
                   <option key={r.id} value={r.id}>
-                    {r.name}
+                    {translate(r.name)}
                   </option>
                 ))}
               </select>
@@ -157,7 +158,7 @@ export const ComparisonView: React.FC<ComparisonViewProps> = ({
               >
                 {IDEOLOGIES.map((i) => (
                   <option key={i.id} value={i.id}>
-                    {i.shortName}
+                    {translate(i.shortName)}
                   </option>
                 ))}
               </select>
@@ -171,7 +172,7 @@ export const ComparisonView: React.FC<ComparisonViewProps> = ({
               >
                 {RELIGIONS.map((r) => (
                   <option key={r.id} value={r.id}>
-                    {r.shortName}
+                    {translate(r.shortName)}
                   </option>
                 ))}
               </select>
@@ -185,7 +186,7 @@ export const ComparisonView: React.FC<ComparisonViewProps> = ({
               >
                 {ELEMENTALS.map((el) => (
                   <option key={el.id} value={el.id}>
-                    {el.nameRu}
+                    {translate(el.nameRu)}
                   </option>
                 ))}
               </select>
@@ -234,7 +235,7 @@ export const ComparisonView: React.FC<ComparisonViewProps> = ({
               >
                 {ERAS.map((er) => (
                   <option key={er.id} value={er.id}>
-                    {er.shortName}
+                    {translate(er.shortName)}
                   </option>
                 ))}
               </select>
@@ -248,7 +249,7 @@ export const ComparisonView: React.FC<ComparisonViewProps> = ({
               >
                 {RACES.map((r) => (
                   <option key={r.id} value={r.id}>
-                    {r.name}
+                    {translate(r.name)}
                   </option>
                 ))}
               </select>
@@ -262,7 +263,7 @@ export const ComparisonView: React.FC<ComparisonViewProps> = ({
               >
                 {IDEOLOGIES.map((i) => (
                   <option key={i.id} value={i.id}>
-                    {i.shortName}
+                    {translate(i.shortName)}
                   </option>
                 ))}
               </select>
@@ -276,7 +277,7 @@ export const ComparisonView: React.FC<ComparisonViewProps> = ({
               >
                 {RELIGIONS.map((r) => (
                   <option key={r.id} value={r.id}>
-                    {r.shortName}
+                    {translate(r.shortName)}
                   </option>
                 ))}
               </select>
@@ -290,7 +291,7 @@ export const ComparisonView: React.FC<ComparisonViewProps> = ({
               >
                 {ELEMENTALS.map((el) => (
                   <option key={el.id} value={el.id}>
-                    {el.nameRu}
+                    {translate(el.nameRu)}
                   </option>
                 ))}
               </select>
