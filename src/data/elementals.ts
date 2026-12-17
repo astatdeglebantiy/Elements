@@ -32,7 +32,7 @@ export const BIOMES: Record<WorldBiomeId, WorldBiomeMeta> = {
   },
   ice_tundra: {
     id: 'ice_tundra',
-    name: 'Ледяная тундра',
+    name: 'Тундра',
     color: '#DCE7EA',
     blueprintColor: '#1E3A5F',
     atlasColor: '#E0F2FE',
@@ -41,7 +41,7 @@ export const BIOMES: Record<WorldBiomeId, WorldBiomeMeta> = {
   },
   boreal_taiga: {
     id: 'boreal_taiga',
-    name: 'Северная тайга',
+    name: 'Тайга',
     color: '#7A9679',
     blueprintColor: '#163B3A',
     atlasColor: '#86EFAC',
@@ -111,6 +111,20 @@ export const BIOMES: Record<WorldBiomeId, WorldBiomeMeta> = {
     cityTerrain: 'mountain_pass',
     desc: 'Искажённые земли на стыке Тени, Пустоты и Гравитации.',
   },
+  temperate_grassland: {"id": "temperate_grassland", "name": "Умеренные луга", "color": "#9BB876", "blueprintColor": "#9BB876", "atlasColor": "#9BB876", "cityTerrain": "plains", "desc": "Плодородные луговые равнины."},
+  temperate_forest: {"id": "temperate_forest", "name": "Смешанные леса", "color": "#648B51", "blueprintColor": "#648B51", "atlasColor": "#648B51", "cityTerrain": "river_valley", "desc": "Лиственные и хвойные леса умеренного пояса."},
+  temperate_rainforest: {"id": "temperate_rainforest", "name": "Умеренные дождевые леса", "color": "#39745A", "blueprintColor": "#39745A", "atlasColor": "#39745A", "cityTerrain": "river_valley", "desc": "Влажные леса океанического климата."},
+  tropical_rainforest: {"id": "tropical_rainforest", "name": "Тропические леса", "color": "#286B45", "blueprintColor": "#286B45", "atlasColor": "#286B45", "cityTerrain": "river_valley", "desc": "Вечнозелёные влажные тропики."},
+  tropical_dry_forest: {"id": "tropical_dry_forest", "name": "Сухие тропические леса", "color": "#78954D", "blueprintColor": "#78954D", "atlasColor": "#78954D", "cityTerrain": "river_valley", "desc": "Сезонные леса с выраженным сухим периодом."},
+  savanna: {"id": "savanna", "name": "Саванны", "color": "#BDAD62", "blueprintColor": "#BDAD62", "atlasColor": "#BDAD62", "cityTerrain": "plains", "desc": "Травянистые пространства с редкими деревьями."},
+  hot_desert: {"id": "hot_desert", "name": "Жаркие пустыни", "color": "#DCC396", "blueprintColor": "#DCC396", "atlasColor": "#DCC396", "cityTerrain": "plains", "desc": "Сухие субтропические и тропические земли."},
+  cold_desert: {"id": "cold_desert", "name": "Холодные пустыни", "color": "#BCA88C", "blueprintColor": "#BCA88C", "atlasColor": "#BCA88C", "cityTerrain": "plains", "desc": "Засушливые континентальные области."},
+  steppe: {"id": "steppe", "name": "Степи", "color": "#B4B980", "blueprintColor": "#B4B980", "atlasColor": "#B4B980", "cityTerrain": "plains", "desc": "Сухие травянистые равнины."},
+  mediterranean: {"id": "mediterranean", "name": "Средиземноморские кустарники", "color": "#9AAB6B", "blueprintColor": "#9AAB6B", "atlasColor": "#9AAB6B", "cityTerrain": "plains", "desc": "Жестколистные леса и сухие кустарники."},
+  wetland: {"id": "wetland", "name": "Болота и поймы", "color": "#60958D", "blueprintColor": "#60958D", "atlasColor": "#60958D", "cityTerrain": "island_delta", "desc": "Влажные низины и заболоченные территории."},
+  alpine: {"id": "alpine", "name": "Альпийские луга и скалы", "color": "#A29C8E", "blueprintColor": "#A29C8E", "atlasColor": "#A29C8E", "cityTerrain": "mountain_pass", "desc": "Высокогорная растительность и скальные вершины."},
+  ice_sheet: {"id": "ice_sheet", "name": "Ледниковые области", "color": "#EEF4F4", "blueprintColor": "#EEF4F4", "atlasColor": "#EEF4F4", "cityTerrain": "mountain_pass", "desc": "Постоянный снег и ледники."},
+  montane_forest: {"id": "montane_forest", "name": "Горные леса", "color": "#577A60", "blueprintColor": "#577A60", "atlasColor": "#577A60", "cityTerrain": "mountain_pass", "desc": "Лесной пояс возвышенностей."},
 };
 
 type RawElem = [

@@ -66,3 +66,27 @@ test('project persistence validates data and changes only the editable snapshot'
   assert.ok(!removed.tradeRoutes.some(r=>r.fromCityId===original.id||r.toCityId===original.id));
   assert.throws(()=>readProject('{"version":2}'));
 });
+
+import { buildMapGeometry, geographicArea } from '../src/engine/mapGeometry';
+import { geoOrthographic, geoPath } from 'd3-geo';
+test('landforms have distinct continuous coastlines and rare elemental biomes',()=>{
+  const area=(ring:number[][])=>Math.abs(ring.slice(1).reduce((s,p,i)=>s+ring[i][0]*p[1]-p[0]*ring[i][1],0))/2;
+  for(const seed of [1,42,3084,8923]){
+    for(const landform of ['terra','pangaea','archipelago','remote'] as const){
+      const world=generateWorld(seed,{size:1,landform});
+      const map=buildMapGeometry(world);
+      const areas=map.land.geometry.coordinates.map(p=>area(p[0])).sort((a,b)=>b-a);
+      const total=areas.reduce((a,b)=>a+b,0);
+      assert.ok(map.land.path.startsWith('M'));
+      if(landform==='pangaea')assert.ok(areas[0]/total>0.9);
+      if(landform==='archipelago')assert.ok(areas[0]/total<0.2&&areas.length>12);
+      if(landform==='terra'||landform==='remote')assert.ok(areas[0]/total<0.8);
+      const land=world.cells.filter(c=>c.isLand);
+      const special=land.filter(c=>c.biome.startsWith('elemental_'));
+      assert.ok(new Set(special.map(c=>c.biome)).size<=4);
+      assert.ok(special.length/land.length<0.2);
+      const render=geoPath(geoOrthographic().scale(200).translate([200,200]));
+      assert.ok(render(geographicArea(map.land,world.width,world.height)));
+    }
+  }
+});

@@ -38,6 +38,7 @@ interface CatalogViewProps {
   world: WorldMapData;
   initialCategory?: CatalogCategory;
   initialItemId?: string;
+  editable: boolean;
   onNavigate: (target: NavTarget) => void;
 }
 
@@ -76,6 +77,7 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
   world,
   initialCategory = 'symbols',
   initialItemId,
+  editable,
   onNavigate,
 }) => {
   const [category, setCategory] = useState<CatalogCategory>(initialCategory);
@@ -996,8 +998,10 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                         </div>
                         <button
                           type="button"
+                          disabled={!editable}
+                          title={!editable ? "Доступно в песочнице" : undefined}
                           onClick={() => onNavigate({ tab: 'city', applyRaceId: r.id })}
-                          className="min-h-[34px] px-2.5 py-1 text-[11px] font-semibold bg-[#854D0E] text-white rounded-md hover:bg-[#713F12] shrink-0"
+                          className="disabled:opacity-40 disabled:cursor-not-allowed min-h-[34px] px-2.5 py-1 text-[11px] font-semibold bg-[#854D0E] text-white rounded-md hover:bg-[#713F12] shrink-0"
                         >
                           Заселить город
                         </button>
@@ -1096,8 +1100,10 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                         </div>
                         <button
                           type="button"
+                          disabled={!editable}
+                          title={!editable ? "Доступно в песочнице" : undefined}
                           onClick={() => onNavigate({ tab: 'city', applyEraId: er.id })}
-                          className="min-h-[38px] px-3.5 py-1.5 text-xs font-semibold bg-[#854D0E] text-white rounded-lg hover:bg-[#713F12] shrink-0"
+                          className="disabled:opacity-40 disabled:cursor-not-allowed min-h-[38px] px-3.5 py-1.5 text-xs font-semibold bg-[#854D0E] text-white rounded-lg hover:bg-[#713F12] shrink-0"
                         >
                           Перенести город в эпоху
                         </button>
@@ -1153,8 +1159,10 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                         </div>
                         <button
                           type="button"
+                          disabled={!editable}
+                          title={!editable ? "Доступно в песочнице" : undefined}
                           onClick={() => onNavigate({ tab: 'city', applyIdeology: item.id })}
-                          className="min-h-[34px] px-2.5 py-1 text-[11px] font-semibold bg-[#1E40AF] text-white rounded-md hover:bg-[#1E3A8A] shrink-0"
+                          className="disabled:opacity-40 disabled:cursor-not-allowed min-h-[34px] px-2.5 py-1 text-[11px] font-semibold bg-[#1E40AF] text-white rounded-md hover:bg-[#1E3A8A] shrink-0"
                         >
                           Применить
                         </button>
@@ -1207,8 +1215,10 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                         </div>
                         <button
                           type="button"
+                          disabled={!editable}
+                          title={!editable ? "Доступно в песочнице" : undefined}
                           onClick={() => onNavigate({ tab: 'city', applyReligion: item.id })}
-                          className="min-h-[34px] px-2.5 py-1 text-[11px] font-semibold bg-[#9A3412] text-white rounded-md hover:bg-[#7C2D12] shrink-0"
+                          className="disabled:opacity-40 disabled:cursor-not-allowed min-h-[34px] px-2.5 py-1 text-[11px] font-semibold bg-[#9A3412] text-white rounded-md hover:bg-[#7C2D12] shrink-0"
                         >
                           Применить
                         </button>
@@ -1266,8 +1276,10 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                         </div>
                         <button
                           type="button"
+                          disabled={!editable}
+                          title={!editable ? "Доступно в песочнице" : undefined}
                           onClick={() => onNavigate({ tab: 'city', applyTradition: t.id })}
-                          className="min-h-[34px] px-2.5 py-1 text-[11px] font-semibold bg-[#0F766E] text-white rounded-md hover:bg-[#115E59] shrink-0"
+                          className="disabled:opacity-40 disabled:cursor-not-allowed min-h-[34px] px-2.5 py-1 text-[11px] font-semibold bg-[#0F766E] text-white rounded-md hover:bg-[#115E59] shrink-0"
                         >
                           Добавить в город
                         </button>
@@ -1348,6 +1360,8 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                         </div>
                         <button
                           type="button"
+                          disabled={!editable}
+                          title={!editable ? "Доступно в песочнице" : undefined}
                           onClick={() => onNavigate({ tab: 'city', applyElementalId: el.id })}
                           className="min-h-[32px] px-2.5 py-1 text-[11px] font-semibold bg-[#1B1610] text-white rounded-md hover:bg-[#3B2F21] shrink-0"
                         >
@@ -1392,6 +1406,8 @@ export const CatalogView: React.FC<CatalogViewProps> = ({
                         </h3>
                         <button
                           type="button"
+                          disabled={!editable}
+                          title={!editable ? "Доступно в песочнице" : undefined}
                           onClick={() => onNavigate({ tab: 'city', applyPolityType: pt })}
                           className="min-h-[32px] px-2.5 py-1 text-[11px] font-semibold bg-[#854D0E] text-white rounded-md"
                         >

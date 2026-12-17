@@ -30,7 +30,6 @@ import { generateWorld, type WorldSettings } from './engine/worldGenerator';
 import { simulateWorld, worldAtYear, FINAL_YEAR } from './engine/simulation';
 import { newProject, readProject, applyWorldEdits, type WorldProject } from './engine/worldProject';
 import { WorldControls, SettlementList } from './components/WorldControls';
-import { WorldGlobe } from './components/WorldGlobe';
 import { CityMapCanvas } from './components/CityMapCanvas';
 import { ControlDeck } from './components/ControlDeck';
 import { WorldMapView } from './components/WorldMapView';
@@ -130,8 +129,8 @@ export default function App() {
     catch { return newProject(); }
   });
   const [sandbox,setSandbox]=useState(false);
-  const [globe,setGlobe]=useState(false);
   const [year,setYear]=useState(FINAL_YEAR);
+  const canEdit=sandbox&&year===FINAL_YEAR;
   const [storageError,setStorageError]=useState(false);
   useEffect(()=>{try{localStorage.setItem('elements_project_v1',JSON.stringify(project));setStorageError(false);}catch{setStorageError(true);}},[project]);
   const baseWorld = useMemo(() => generateWorld(project.seed,project.settings), [project.seed,project.settings]);
@@ -179,6 +178,11 @@ export default function App() {
     }
   }, [savedConfigs]);
 
+  useEffect(()=>{
+    if(canEdit||activeTab!=='city')return;
+    const pin=world.cities.find(c=>c.id===config.id);
+    if(pin)setConfig(pinToConfig(pin));
+  },[world,canEdit,activeTab,config.id]);
   const city = useMemo(() => generateCity(config), [config]);
 
   const handleToggleLayer = (key: keyof LayerVisibility) => {
@@ -187,11 +191,14 @@ export default function App() {
 
   const replaceProject=(next:WorldProject)=>{
     if(Object.keys(project.edits).length&&!window.confirm('Текущий мир содержит ручные изменения. Заменить его? Сначала можно экспортировать проект.'))return;
-    setProject(next);setYear(FINAL_YEAR);setWorldFocus({});setActiveTab('world');
+    setProject(next);setYear(FINAL_YEAR);setWorldFocus({});setScriptureTarget(null);setActiveTab('world');
   };
   const handleGenerateNewWorld = () => replaceProject(newProject(Math.floor(Math.random()*2147483647),project.settings));
   const toggleSandbox=()=>{
-    if(sandbox){setSandbox(false);return;}
+    if(sandbox){
+      if(activeTab==='city'){const pin=world.cities.find(c=>c.id===config.id)??world.cities[0];if(pin)setConfig(pinToConfig(pin));else setActiveTab('settlements');}
+      setSandbox(false);return;
+    }
     if(window.confirm('Песочница: ручные изменения текущего мира могут не соответствовать его сгенерированной истории. Продолжить?')){setSandbox(true);setYear(FINAL_YEAR);}
   };
   const commitSettlement=()=>{
@@ -206,6 +213,7 @@ export default function App() {
   };
 
   const handleRandomCity = () => {
+    if(!canEdit){const pin=world.cities[Math.floor(Math.random()*world.cities.length)];if(pin){setConfig(pinToConfig(pin));setActiveTab('city');}return;}
     const pick = <T,>(arr: T[]): T => arr[Math.floor(Math.random() * arr.length)];
     const seed = Math.floor(1000 + Math.random() * 8999);
     const polityType = pick(Object.keys(POLITY_LABELS) as PolityType[]);
@@ -288,6 +296,7 @@ export default function App() {
       if (target.cityPin) {
         setConfig(pinToConfig(target.cityPin));
       } else {
+        if(!canEdit)return;
         setConfig((prev) => ({
           ...prev,
           ideology: target.applyIdeology ?? prev.ideology,
@@ -408,13 +417,8 @@ export default function App() {
           <WorldControls key={project.seed+JSON.stringify(project.settings)} project={project} world={world} year={year} onYear={setYear}
             onGenerate={(seed,settings:WorldSettings)=>replaceProject(newProject(seed,settings))} onImport={replaceProject}/>}
         {activeTab==='settlements'&&<SettlementList world={world} onOpen={handleOpenCityFromWorld} onRandom={handleRandomCity}
-           sandbox={sandbox&&year===FINAL_YEAR} onDelete={deleteSettlement}/>}
-        {activeTab==='world'&&<div className="max-w-[1440px] mx-auto px-3 sm:px-6 flex gap-2">
-          <button className="border border-[#CBB68B] rounded px-3 py-2" aria-pressed={!globe} onClick={()=>setGlobe(false)}>2D карта</button>
-          <button className="border border-[#CBB68B] rounded px-3 py-2" aria-pressed={globe} onClick={()=>setGlobe(true)}>3D глобус</button>
-        </div>}
-        {activeTab==='world'&&globe&&<div className="max-w-[1440px] mx-auto p-3 sm:px-6"><WorldGlobe world={world} onOpenCity={handleOpenCityFromWorld}/></div>}
-        {activeTab === 'world' && !globe && (
+           sandbox={canEdit} sandboxEnabled={sandbox} onToggleSandbox={toggleSandbox} onDelete={deleteSettlement}/>}
+        {activeTab === 'world' && (
           <WorldMapView
             world={world}
             themeId={themeId}
@@ -433,7 +437,8 @@ export default function App() {
           <div className="max-w-[1440px] mx-auto px-3 sm:px-6 py-3 sm:py-4">
             <div className="flex flex-wrap gap-2 mb-3 items-center">
               <button className="px-3 py-2 border border-[#CBB68B] rounded-lg" onClick={()=>setActiveTab('settlements')}>← Все поселения</button>
-              {sandbox&&year===FINAL_YEAR?<button onClick={commitSettlement} className="px-3 py-2 bg-[#854D0E] text-white rounded-lg">Записать в мир</button>:<span className="text-xs text-[#6B5A42]">Изменения здесь — черновик; для записи в мир включите песочницу и современность.</span>}
+              <label className="inline-flex items-center gap-2 text-sm"><input type="checkbox" role="switch" checked={sandbox} onChange={toggleSandbox}/>Песочница</label>
+              {sandbox&&year===FINAL_YEAR?<button onClick={commitSettlement} className="px-3 py-2 bg-[#854D0E] text-white rounded-lg">Записать в мир</button>:<span className="text-xs text-[#6B5A42]">Просмотр · ручное редактирование доступно в песочнице в современную эпоху.</span>}
             </div>
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:h-[calc(100vh-5.5rem)]">
               <div className="lg:col-span-8 flex flex-col min-h-[400px] sm:min-h-[520px] lg:h-full gap-2">
@@ -492,7 +497,8 @@ export default function App() {
                 <ControlDeck
                   config={config}
                   city={city}
-                  onChange={setConfig}
+                  editable={canEdit}
+                  onChange={next=>{if(canEdit)setConfig(next);}}
                   onSaveCity={handleSaveCity}
                   isSaved={isSaved}
                   onNavigate={navigateTo}
@@ -516,6 +522,7 @@ export default function App() {
         {activeTab === 'scriptures' && (
           <ScriptureView
             world={world}
+            editable={canEdit}
             initialReligion={scriptureTarget?.religionId || config.religion}
             initialCityName={config.name}
             initialElementalId={scriptureTarget?.elementalId || config.elementalId}
@@ -527,6 +534,7 @@ export default function App() {
         {activeTab === 'catalog' && (
           <CatalogView
             world={world}
+            editable={canEdit}
             initialCategory={catalogCat}
             initialItemId={catalogItemId}
             onNavigate={navigateTo}
@@ -535,6 +543,7 @@ export default function App() {
 
         {activeTab === 'archive' && (
           <ArchiveView
+            editable={canEdit}
             baseConfig={config}
             savedConfigs={savedConfigs}
             onLoadCity={handleLoadCity}

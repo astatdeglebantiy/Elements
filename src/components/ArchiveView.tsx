@@ -9,6 +9,7 @@ import { HeraldryEmblem } from './HeraldryEmblem';
 import { Trash2 } from 'lucide-react';
 
 interface ArchiveViewProps {
+  editable:boolean;
   baseConfig: CityConfig;
   savedConfigs: CityConfig[];
   onLoadCity: (cfg: CityConfig) => void;
@@ -18,6 +19,7 @@ interface ArchiveViewProps {
 }
 
 export const ArchiveView: React.FC<ArchiveViewProps> = ({
+  editable,
   baseConfig,
   savedConfigs,
   onLoadCity,
@@ -60,6 +62,7 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
           </button>
           <button
             type="button"
+            disabled={!editable}
             onClick={() => setSubMode('compare')}
             className={`min-h-[40px] sm:min-h-[32px] px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
               subMode === 'compare'
@@ -72,7 +75,7 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
         </div>
       </div>
 
-      {subMode === 'compare' ? (
+      {subMode === 'compare' && editable ? (
         <ComparisonView baseConfig={baseConfig} themeId={themeId} layers={layers} />
       ) : cities.length === 0 ? (
         <div className="p-10 sm:p-12 text-center bg-[#FAF6EC] border border-[#D4C39C] rounded-xl">

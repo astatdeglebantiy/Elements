@@ -46,6 +46,9 @@ export type WorldBiomeId =
   | 'ash_volcano'
   | 'crystal_peaks'
   | 'mist_swamp'
+  | 'temperate_grassland' | 'temperate_forest' | 'temperate_rainforest' | 'tropical_rainforest'
+  | 'tropical_dry_forest' | 'savanna' | 'hot_desert' | 'cold_desert' | 'steppe'
+  | 'mediterranean' | 'wetland' | 'alpine' | 'ice_sheet' | 'montane_forest'
   | 'void_rift'
   | `elemental_${string}`;
 
@@ -220,6 +223,7 @@ export interface SettlementEconomy {
 }
 
 export interface WorldMapData {
+  landform: 'terra' | 'pangaea' | 'archipelago' | 'remote';
   cols: number;
   rows: number;
   seed: number;

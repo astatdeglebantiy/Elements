@@ -31,6 +31,7 @@ import { generateCityName, mulberry32 } from './nameGenerator';
 import { generateHeraldry } from './heraldry';
 import { computeScienceProfile } from './scienceEngine';
 import { computeCityCausality } from './causalityEngine';
+import { createTerrainField, SEA_LEVEL, fractal } from './terrainField';
 
 const BASE_WORLD_W = 2400;
 const BASE_WORLD_H = 1500;
@@ -183,7 +184,7 @@ export function generateWorld(seed: number, settings: WorldSettings = DEFAULT_WO
 
   // Determine how the continents became separated (from dawn vs cataclysmic sundering!)
   const sunderedLate = rng() > 0.38;
-  const sunderingNote = settings.landform === 'pangaea' ? 'Единый материк объединяет несколько историко-культурных областей; сухопутные связи способствуют обмену.' : sunderedLate
+  const sunderingNote = settings.landform === 'archipelago' ? 'Цепи островов разделены морями; мореходство и локальная культура определяют их развитие.' : settings.landform === 'remote' ? 'Редкие далеко разнесённые материки отделены широким океаном.' : settings.landform === 'pangaea' ? 'Единый материк объединяет несколько историко-культурных областей; сухопутные связи способствуют обмену.' : sunderedLate
     ? 'Некогда западный и восточный материки были соединены Великим Перешейком, по которому расселились древние народы. Во II эпоху океанский пролом расколол сушу, породив две несхожие цивилизации.'
     : 'С самого Сотворения материки были разделены Бездонным Проливом. Различные стихии и изоляция породили на них совершенно разные науки, веры и общественные уклады.';
 
@@ -242,6 +243,16 @@ export function generateWorld(seed: number, settings: WorldSettings = DEFAULT_WO
     }
   }
 
+  if(settings.landform==='archipelago'||settings.landform==='remote'){
+    for(const continent of continents){
+      const direction=continent.id==='cont_west'?'Западные':continent.id==='cont_east'?'Восточные':'Южные';
+      continent.name=direction+(settings.landform==='archipelago'?' острова':' земли');
+      continent.label=continent.name;
+      continent.isolationLevel=settings.landform==='archipelago'?'strait':'isolated_ocean';
+      continent.separationEra='Изначальная география';
+      continent.separationCause=settings.landform==='archipelago'?'Морские проливы между островными цепями.':'Широкие океанические пространства.';
+    }
+  }
   const dx = WORLD_W / WORLD_COLS;
   const dy = WORLD_H / WORLD_ROWS;
 
@@ -258,7 +269,8 @@ export function generateWorld(seed: number, settings: WorldSettings = DEFAULT_WO
     verts.push(row);
   }
 
-  const sunderingXBase = 0.54 + (rng() - 0.5) * 0.06;
+  const sunderingXBase = 0.53;
+  const terrainField=createTerrainField(seed,settings.landform);
 
   const rawCells: WorldCell[] = [];
   let cellId = 0;
@@ -271,47 +283,12 @@ export function generateWorld(seed: number, settings: WorldSettings = DEFAULT_WO
       const nx = cx / WORLD_W;
       const ny = cy / WORLD_H;
 
-      const edgeDist = Math.min(nx, 1 - nx, ny, 1 - ny);
-      const edgeMask = Math.min(1, edgeDist / 0.085);
-      const nElev = fbm(nx * 5.4 + 1.2, ny * 3.8 + 0.9, seed, 5);
-      const ridge = 1 - Math.abs(fbm(nx * 7.0, ny * 5.0, seed + 313, 3) * 2 - 1);
-
-      let elevation = (nElev * 0.78 + ridge * 0.28) * (0.38 + 0.62 * edgeMask);
-
-      // Carve oceanic Sundering Channel between West and East continents!
-      const riftCenter = sunderingXBase + Math.sin(ny * 6.2 + seed * 0.01) * 0.045;
-      const distRift = Math.abs(nx - riftCenter);
-      if (settings.landform !== 'pangaea' && distRift < (settings.landform === 'remote' ? 0.12 : 0.075) && ny < 0.72) {
-        const carve = Math.cos((distRift / 0.075) * (Math.PI / 2));
-        elevation -= carve * 0.44;
-      }
-      // Also carve a storm strait above the Southern Archipelago
-      if (settings.landform !== 'pangaea' && ny > 0.68 && ny < 0.76 && nx > 0.25 && nx < 0.8) {
-        elevation -= 0.24;
-      }
-
-      if (settings.landform === 'pangaea') {
-        const basin = Math.hypot((nx - 0.5) / 0.48, (ny - 0.5) / 0.46);
-        elevation = 0.63 - basin * 0.24 + (nElev - 0.5) * 0.28;
-      } else if (settings.landform === 'archipelago') {
-        elevation = (fbm(nx * 11, ny * 8, seed + 431, 4) * 1.12 - 0.10) * edgeMask;
-      }
-      elevation = Math.max(0, Math.min(1, elevation));
-
-      const moisture = fbm(nx * 6.2 + 7.1, ny * 4.8 + 3.4, seed + 777, 4);
-      const latTemp = 1 - Math.abs(ny - 0.5) * 1.9;
-      const temperature = Math.max(
-        0,
-        Math.min(1, latTemp * 0.80 + (1 - elevation) * 0.17 - Math.max(0, elevation - 0.5) * 0.45 + (rng() - 0.5) * 0.05)
-      );
-
-      const isLand = elevation >= 0.41;
-      let continentId: string | null = null;
-      if (isLand) {
-        if (ny >= 0.73) continentId = 'cont_south';
-        else if (nx < riftCenter) continentId = 'cont_west';
-        else continentId = 'cont_east';
-      }
+      const {elevation,zone}=terrainField(nx,ny);
+      const moisture = Math.max(0,Math.min(1,0.5+(fractal(nx*5+7,ny*4+3,seed+777,4)-0.5)*1.8));
+      const latTemp=1-Math.abs(ny-0.5)*2;
+      const temperature=Math.max(0,Math.min(1,latTemp*0.88+0.08-Math.max(0,elevation-0.46)*0.95+(fractal(nx*5,ny*4,seed+300,3)-0.5)*0.10));
+      const isLand=elevation>=SEA_LEVEL;
+      const continentId=isLand?zone:null;
 
       rawCells.push({
         id: cellId++,
@@ -377,50 +354,19 @@ export function generateWorld(seed: number, settings: WorldSettings = DEFAULT_WO
     }
   }
 
-  // Assign Biomes
+  // Climate is the baseline. Only a few powerful, culturally compatible springs can transform it.
+  const uniqueNodes=elementalNodes.filter((node,i)=>i%4===0).slice(0,Math.min(4,2+settings.size/2));
   for (const cell of rawCells) {
-    if (cell.elevation < 0.33) {
-      cell.biome = 'deep_ocean';
-      cell.isLand = false;
-      continue;
-    }
-    if (cell.elevation < 0.41) {
-      cell.biome = 'shallow_sea';
-      cell.isLand = false;
-      continue;
-    }
-    cell.isLand = true;
-
-    let nearNode: ElementalNode | null = null;
-    let nearDist = Infinity;
-    for (const en of elementalNodes) {
-      const d = Math.hypot(cell.x - en.pos.x, cell.y - en.pos.y);
-      if (d < nearDist) {
-        nearDist = d;
-        nearNode = en;
-      }
-    }
-
-    if (nearNode && nearDist < 170 * nearNode.intensity) {
-      cell.biome = `elemental_${nearNode.elementalId}`;
-      continue;
-    }
-
-    if (cell.elevation > 0.64) {
-      cell.biome = cell.temperature > 0.58 && cell.moisture < 0.42 ? 'ash_volcano' : 'crystal_peaks';
-    } else if (cell.temperature < 0.27) {
-      cell.biome = 'ice_tundra';
-    } else if (cell.temperature < 0.46) {
-      cell.biome = cell.moisture > 0.5 ? 'boreal_taiga' : 'emerald_plains';
-    } else if (cell.moisture < 0.43 && cell.temperature > 0.53) {
-      cell.biome = 'sun_desert';
-    } else if (cell.moisture > 0.57) {
-      cell.biome = cell.temperature > 0.55 ? 'mist_swamp' : 'enchanted_forest';
-    } else if (cell.moisture > 0.45) {
-      cell.biome = 'enchanted_forest';
-    } else {
-      cell.biome = 'emerald_plains';
-    }
+    const {temperature:t,moisture:m,elevation:e}=cell;
+    if(e<0.29){cell.biome='deep_ocean';continue;}
+    if(e<SEA_LEVEL){cell.biome='shallow_sea';continue;}
+    if(t<0.16)cell.biome='ice_sheet';
+    else if(t<0.29)cell.biome='ice_tundra';
+    else if(e>0.70)cell.biome=t<0.42?'alpine':'montane_forest';
+    else if(t<0.44)cell.biome=m<0.30?'cold_desert':m<0.43?'steppe':'boreal_taiga';
+    else if(t<0.72)cell.biome=m<0.24?'cold_desert':m<0.36?'steppe':m<0.45?'mediterranean':m<0.56?'temperate_grassland':m<0.75?'temperate_forest':'temperate_rainforest';
+    else cell.biome=m<0.29?'hot_desert':m<0.48?'savanna':m<0.66?'tropical_dry_forest':'tropical_rainforest';
+    if(e<0.47&&m>0.74&&t>0.35)cell.biome='wetland';
   }
 
   // Generate 16 Rivers
@@ -815,6 +761,30 @@ export function generateWorld(seed: number, settings: WorldSettings = DEFAULT_WO
     cities.push(buildSettlement(`wtribe_${tr}`, tCell, 'tribe', null, false, 100 + tr));
   }
 
+  // Rare elemental biomes form around springs AND settlements sharing the elemental tradition.
+  // Radius and count are bounded so mundane climate remains dominant.
+  for(const node of uniqueNodes){
+    const zone=terrainField(node.pos.x/WORLD_W,node.pos.y/WORLD_H).zone;
+    const local=cities.filter(c=>c.continentId===zone&&(
+      c.elementalId===node.elementalId||RACES.find(r=>r.id===c.raceId)?.preferredElementals.includes(node.elementalId)))
+      .sort((a,b)=>Math.hypot(a.pos.x-node.pos.x,a.pos.y-node.pos.y)-Math.hypot(b.pos.x-node.pos.x,b.pos.y-node.pos.y))[0];
+    if(!local)continue;
+    const element=getElemental(node.elementalId);
+    const center=node.pos;
+    const radius=75+node.intensity*45;
+    for(const cell of rawCells){
+      if(cell.isLand&&cell.continentId===local.continentId&&Math.hypot(cell.x-center.x,cell.y-center.y)<radius*(0.75+fractal(cell.x/90,cell.y/90,seed+19,2)*0.5)){
+        cell.biome=`elemental_${element.id}`;
+      }
+    }
+  }
+  // Settlement biome follows its actual environment.
+  const cellSizeX=WORLD_W/WORLD_COLS,cellSizeY=WORLD_H/WORLD_ROWS;
+  for(const city of cities){
+    const cell=rawCells[Math.min(WORLD_ROWS-1,Math.floor(city.pos.y/cellSizeY))*WORLD_COLS+Math.min(WORLD_COLS-1,Math.floor(city.pos.x/cellSizeX))];
+    if(cell?.isLand)city.biome=cell.biome;
+  }
+
   // 5. GREAT PLACES (Drawn strictly from manifested GREAT_PLACE_ARCHETYPES!)
   const seaCells = rawCells.filter(
     (c) => !c.isLand && Math.abs(c.x / WORLD_W - sunderingXBase) < 0.08 && c.y > 220 && c.y < WORLD_H - 350
@@ -1037,6 +1007,7 @@ export function generateWorld(seed: number, settings: WorldSettings = DEFAULT_WO
 
   return {
     seed,
+    landform: settings.landform,
     cols: WORLD_COLS,
     rows: WORLD_ROWS,
     worldName,

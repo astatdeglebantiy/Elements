@@ -9,6 +9,7 @@ import { CrossLink } from './CrossLink';
 import { Download, RefreshCw } from 'lucide-react';
 
 interface ScriptureViewProps {
+  editable:boolean;
   world: WorldMapData;
   initialReligion: ReligionId;
   initialCityName: string;
@@ -18,6 +19,7 @@ interface ScriptureViewProps {
 }
 
 export const ScriptureView: React.FC<ScriptureViewProps> = ({
+  editable,
   world,
   initialReligion,
   initialCityName,
@@ -44,23 +46,28 @@ export const ScriptureView: React.FC<ScriptureViewProps> = ({
     if (initialRaceId) setRaceId(initialRaceId);
   }, [initialRaceId]);
 
+  const canonicalCity=world.cities.find(c=>c.religion===religion&&c.name===initialCityName)??world.cities.find(c=>c.religion===religion);
+  const readingRace=editable?raceId:canonicalCity?.raceId??initialRaceId;
+  const readingElement=editable?elementalId:canonicalCity?.elementalId??initialElementalId;
+  const readingCity=editable?initialCityName:canonicalCity?.name??world.worldName;
+  useEffect(()=>{if(!editable){setVariationSeed(0);setRaceId(initialRaceId);setElementalId(initialElementalId);}},[editable,initialRaceId,initialElementalId]);
   const books = useMemo(
     () =>
       generateSacredBooks(
         religion,
         world,
-        initialCityName,
-        elementalId,
-        variationSeed,
-        raceId
+        readingCity,
+        readingElement,
+        editable?variationSeed:0,
+        readingRace
       ),
-    [religion, world, initialCityName, elementalId, variationSeed, raceId]
+    [religion, world, readingCity, readingElement, variationSeed, readingRace, editable]
   );
 
   const activeBook = books[selectedBookIdx] || books[0];
   const relMeta = RELIGIONS.find((r) => r.id === religion) || RELIGIONS[0];
-  const elemMeta = getElemental(elementalId);
-  const raceMeta = RACES.find((r) => r.id === raceId) || RACES[0];
+  const elemMeta = getElemental(readingElement);
+  const raceMeta = RACES.find((r) => r.id === readingRace) || RACES[0];
 
   const exportBookTxt = () => {
     const lines: string[] = [
@@ -101,10 +108,11 @@ export const ScriptureView: React.FC<ScriptureViewProps> = ({
               Священные Писания и Своды
             </h1>
             <p className="text-xs text-[#5C4B35] mt-1">
-              Для каждой из {RELIGIONS.length} религий создаются 3 канонические книги, впитавшие имя мира {world.worldName}, город {initialCityName}, народ и стихию.
+              Для каждой из {RELIGIONS.length} религий создаются 3 канонические книги, впитавшие имя мира {world.worldName}, город {readingCity}, народ и стихию.
             </p>
           </div>
 
+          {!editable&&<p className="text-xs text-[#6B5A42]">Чтение канона. Изменение народа, стихии и версии текста — только в песочнице.</p>}
           <hr className="border-[#E4D5B7]" />
 
           {/* Religion Selector */}
@@ -144,8 +152,9 @@ export const ScriptureView: React.FC<ScriptureViewProps> = ({
               </label>
               <select
                 id="scr-race"
-                value={raceId}
-                onChange={(e) => setRaceId(e.target.value)}
+                value={readingRace}
+                disabled={!editable}
+                onChange={(e) => {if(editable)setRaceId(e.target.value);}}
                 className="w-full min-h-[42px] sm:min-h-[36px] px-3 py-1.5 text-xs font-medium bg-[#F5ECD7] border border-[#CBB68B] rounded-lg text-[#1B1610]"
               >
                 {RACES.map((r) => (
@@ -162,8 +171,9 @@ export const ScriptureView: React.FC<ScriptureViewProps> = ({
               </label>
               <select
                 id="scr-elem"
-                value={elementalId}
-                onChange={(e) => setElementalId(e.target.value)}
+                value={readingElement}
+                disabled={!editable}
+                onChange={(e) => {if(editable)setElementalId(e.target.value);}}
                 className="w-full min-h-[42px] sm:min-h-[36px] px-3 py-1.5 text-xs font-medium bg-[#F5ECD7] border border-[#CBB68B] rounded-lg text-[#1B1610]"
               >
                 {ELEMENTALS.map((el) => (
@@ -280,7 +290,8 @@ export const ScriptureView: React.FC<ScriptureViewProps> = ({
             <div className="flex items-center gap-2 shrink-0">
               <button
                 type="button"
-                onClick={() => setVariationSeed((s) => s + 1)}
+                disabled={!editable}
+                onClick={() => {if(editable)setVariationSeed((s) => s + 1);}}
                 className="inline-flex items-center gap-1.5 min-h-[42px] sm:min-h-[34px] px-3 py-1.5 text-xs font-medium text-[#1B1610] bg-[#FAF6EC] border border-[#CBB68B] rounded-lg hover:bg-[#EFE4CB] transition-colors whitespace-nowrap"
               >
                 <RefreshCw className="w-3.5 h-3.5" />

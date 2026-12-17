@@ -14,6 +14,8 @@ import { BIOMES, ELEMENTALS, getElemental } from '../data/elementals';
 import { ERAS, IDEOLOGIES, MAP_THEMES, POLITY_LABELS, RACES, RELIGIONS } from '../data/doctrines';
 import { HeraldryEmblem } from './HeraldryEmblem';
 import { CrossLink } from './CrossLink';
+import { buildMapGeometry } from '../engine/mapGeometry';
+import { WorldGlobe } from './WorldGlobe';
 import {
   BookOpen,
   Compass,
@@ -70,8 +72,8 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
   focusGreatPlaceId,
   focusContinentId,
 }) => {
-  const WORLD_COLS = world.cols;
-  const WORLD_ROWS = world.rows;
+  const [globe,setGlobe]=useState(false);
+  const geometry=useMemo(()=>buildMapGeometry(world),[world]);
   const svgRef = useRef<SVGSVGElement | null>(null);
   const [zoom, setZoom] = useState(1.1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
@@ -164,64 +166,6 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
     return Array.from(set).map((id) => BIOMES[id]);
   }, [world]);
 
-  // Coastlines & Political Borders across huge WORLD_COLS x WORLD_ROWS grid
-  const { coastlines, realmBorders } = useMemo(() => {
-    const coast: [Point2D, Point2D][] = [];
-    const borders: { a: Point2D; b: Point2D; color: string }[] = [];
-
-    for (let r = 0; r < WORLD_ROWS; r++) {
-      for (let c = 0; c < WORLD_COLS; c++) {
-        const cell = world.cells[r * WORLD_COLS + c];
-        if (!cell) continue;
-        if (c + 1 < WORLD_COLS) {
-          const right = world.cells[r * WORLD_COLS + (c + 1)];
-          if (right) {
-            if (cell.isLand !== right.isLand) {
-              coast.push([cell.polygon[1], cell.polygon[2]]);
-            } else if (
-              cell.isLand &&
-              right.isLand &&
-              cell.regionId !== right.regionId &&
-              (cell.regionId !== null || right.regionId !== null)
-            ) {
-              const rg = world.regions.find(
-                (x) => x.id === (cell.regionId !== null ? cell.regionId : right.regionId)
-              );
-              borders.push({
-                a: cell.polygon[1],
-                b: cell.polygon[2],
-                color: rg?.color || '#5C4033',
-              });
-            }
-          }
-        }
-        if (r + 1 < WORLD_ROWS) {
-          const bottom = world.cells[(r + 1) * WORLD_COLS + c];
-          if (bottom) {
-            if (cell.isLand !== bottom.isLand) {
-              coast.push([cell.polygon[3], cell.polygon[2]]);
-            } else if (
-              cell.isLand &&
-              bottom.isLand &&
-              cell.regionId !== bottom.regionId &&
-              (cell.regionId !== null || bottom.regionId !== null)
-            ) {
-              const rg = world.regions.find(
-                (x) => x.id === (cell.regionId !== null ? cell.regionId : bottom.regionId)
-              );
-              borders.push({
-                a: cell.polygon[3],
-                b: cell.polygon[2],
-                color: rg?.color || '#5C4033',
-              });
-            }
-          }
-        }
-      }
-    }
-    return { coastlines: coast, realmBorders: borders };
-  }, [world]);
-
   const getCellFill = (biome: WorldBiomeId) => {
     const meta = BIOMES[biome];
     if (themeId === 'blueprint') return meta.blueprintColor;
@@ -241,14 +185,15 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
   };
   useEffect(()=>{
 
+    if(globe)return;
     const element=viewportRef.current;if(!element)return;
     const wheel=(e:WheelEvent)=>{e.preventDefault();zoomAt(e.clientX,e.clientY,Math.exp(-e.deltaY*0.0015));};
     element.addEventListener('wheel',wheel,{passive:false});
     return()=>element.removeEventListener('wheel',wheel);
-  },[zoom,pan]);
+  },[zoom,pan,globe]);
   const keyboardMap=(e:React.KeyboardEvent<HTMLDivElement>)=>{
 
-    if(e.target!==e.currentTarget)return;
+    if(globe||e.target!==e.currentTarget)return;
     const move={ArrowLeft:[60,0],ArrowRight:[-60,0],ArrowUp:[0,60],ArrowDown:[0,-60]}[e.key];
     if(move){e.preventDefault();setPan(p=>({x:p.x+move[0],y:p.y+move[1]}));}
     if(e.key==='+'||e.key==='='||e.key==='-'){e.preventDefault();setZoom(z=>Math.max(0.85,Math.min(4.2,z*(e.key==='-'?0.8:1.25))));}
@@ -256,7 +201,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
   };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.button!==0 || (e.target as Element).closest('[data-interactive="true"]')) return;
+    if (globe || e.button!==0 || (e.target as Element).closest('[data-interactive="true"]')) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     activePointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
@@ -311,7 +256,8 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
   const exportWorldSvg = () => {
     if (!svgRef.current) return;
     const serializer = new XMLSerializer();
-    const source = serializer.serializeToString(svgRef.current);
+    const copy=svgRef.current.cloneNode(true) as SVGSVGElement;copy.removeAttribute('style');copy.setAttribute('xmlns','http://www.w3.org/2000/svg');
+    const source = serializer.serializeToString(copy);
     const blob = new Blob([source], { type: 'image/svg+xml;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -360,11 +306,15 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                   Мир {world.worldName}
                 </h1>
                 <span className="hidden md:inline text-xs font-mono-tabular text-[#6B5A42]">
-                  {world.cols}×{world.rows} ячеек · {world.cities.length} поселений · {world.alliances.length} альянсов
+                  {world.cities.length} поселений · {world.alliances.length} альянсов
                 </span>
               </div>
 
               <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 shrink-0">
+                <div className="flex items-center p-0.5 rounded-lg border border-[#D5C39A] bg-[#EDE2C9]">
+                  <button className={`px-2 py-1 text-xs rounded ${!globe?'bg-[#FAF6EC]':''}`} aria-pressed={!globe} onClick={()=>setGlobe(false)}>2D</button>
+                  <button className={`px-2 py-1 text-xs rounded ${globe?'bg-[#FAF6EC]':''}`} aria-pressed={globe} onClick={()=>setGlobe(true)}>Глобус</button>
+                </div>
                 <div className="flex items-center p-0.5 bg-[#EDE2C9] rounded-lg border border-[#D5C39A]">
                   {MAP_THEMES.map((t) => (
                     <button
@@ -412,7 +362,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
               tabIndex={0}
               aria-label="Карта: стрелки для перемещения, плюс и минус для масштаба, Home для сброса"
               onKeyDown={keyboardMap}
-              onDoubleClick={e=>{ if(!(e.target as Element).closest('[data-interactive="true"]'))zoomAt(e.clientX,e.clientY,1.4);}}
+              onDoubleClick={e=>{ if(!globe&&!(e.target as Element).closest('[data-interactive="true"]'))zoomAt(e.clientX,e.clientY,1.4);}}
               onPointerDown={handlePointerDown}
               onPointerMove={handlePointerMove}
               onPointerUp={handlePointerUp}
@@ -424,27 +374,20 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                 viewBox={`0 0 ${world.width} ${world.height}`}
                 className="w-full h-full block"
                 style={{
+                  display: globe?'none':undefined,
                   transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
                   transformOrigin: 'center center',
                   transition: 'none',
                 }}
               >
-                {/* 1. Biome Cells */}
-                <g>
-                  {world.cells.map((cell) => {
-                    const fill = getCellFill(cell.biome);
-                    return (
-                      <polygon
-                        key={cell.id}
-                        points={ptsToAttr(cell.polygon)}
-                        fill={fill}
-                        stroke={fill}
-                        strokeWidth="0.9"
-                      />
-                    );
-                  })}
+                <defs><clipPath id="world-land-clip"><path d={geometry.land.path} fillRule="evenodd"/></clipPath></defs>
+                <rect width={world.width} height={world.height} fill={getCellFill('deep_ocean')}/>
+                <path d={geometry.shallows.path} fill={getCellFill('shallow_sea')} fillRule="evenodd"/>
+                <path d={geometry.land.path} fill={getCellFill('temperate_grassland')} fillRule="evenodd"/>
+                <g clipPath="url(#world-land-clip)">
+                  {geometry.biomes.map(({id,area})=><path key={id} d={area.path} fill={getCellFill(id)} fillRule="evenodd" stroke={getCellFill(id)} strokeWidth="1.1"/>)}
+                  {showBorders&&geometry.regions.map(({id,area})=><path key={id} d={area.path} fill={world.regions.find(r=>r.id===id)?.color} fillOpacity=".10" stroke={world.regions.find(r=>r.id===id)?.color??'#5C4033'} strokeWidth="3" strokeDasharray="8 5" fillRule="evenodd"/>)}
                 </g>
-
                 {/* 2. Rivers */}
                 <g>
                   {world.rivers.map((riv, idx) => (
@@ -460,41 +403,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                   ))}
                 </g>
 
-                {/* 3. Coastlines */}
-                <g>
-                  {coastlines.map(([a, b], idx) => (
-                    <line
-                      key={`cst_${idx}`}
-                      x1={a.x}
-                      y1={a.y}
-                      x2={b.x}
-                      y2={b.y}
-                      stroke={themeId === 'blueprint' ? '#60A5FA' : '#211810'}
-                      strokeWidth="2"
-                      strokeOpacity={0.75}
-                    />
-                  ))}
-                </g>
-
-                {/* 4. Political Borders */}
-                {showBorders && (
-                  <g>
-                    {realmBorders.map((br, idx) => (
-                      <line
-                        key={`rb_${idx}`}
-                        x1={br.a.x}
-                        y1={br.a.y}
-                        x2={br.b.x}
-                        y2={br.b.y}
-                        stroke={br.color}
-                        strokeWidth="3.5"
-                        strokeDasharray="8 5"
-                        strokeOpacity={0.85}
-                      />
-                    ))}
-                  </g>
-                )}
-
+                <path d={geometry.land.path} fill="none" stroke={themeId==='blueprint'?'#60A5FA':'#334238'} strokeWidth="2.2"/>
                 {/* 4B. Trade Routes & Oceanic Isolation Barriers */}
                 {showTradeRoutes && (
                   <g>
@@ -730,7 +639,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
 
                 {/* 7. World Settlements with Distinct Fantasy Icons by PolityType */}
                 <g>
-                  {world.cities.map((pin) => {
+                  {filteredCities.map((pin) => {
                     const el = getElemental(pin.elementalId);
                     const isSel = selectedCity?.id === pin.id;
                     return (
@@ -792,6 +701,15 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
                   strokeWidth="3"
                 />
               </svg>
+              {globe&&<WorldGlobe world={world} geometry={geometry} themeId={themeId}
+                selectedCity={selectedCity?.id} selectedPlace={selectedGreatPlace?.id} selectedNode={selectedNode?.id}
+                layers={{borders:showBorders,alliances:showAlliances,trade:showTradeRoutes,places:showGreatPlaces,ley:showLeyLines,labels:showLabels}}
+                onCity={city=>{setSelectedCity(city);setSelectedNode(null);setSelectedAlliance(null);setSelectedGreatPlace(null);setSelectedContinent(null);}}
+                onPlace={place=>{setSelectedGreatPlace(place);setSelectedCity(null);setSelectedNode(null);setSelectedAlliance(null);setSelectedContinent(null);}}
+                onNode={node=>{setSelectedNode(node);setSelectedCity(null);setSelectedAlliance(null);setSelectedGreatPlace(null);setSelectedContinent(null);}}
+                onContinent={continent=>{setSelectedContinent(continent);setSelectedCity(null);setSelectedNode(null);setSelectedAlliance(null);setSelectedGreatPlace(null);}}
+                onAlliance={alliance=>{setSelectedAlliance(alliance);setSelectedCity(null);setSelectedNode(null);setSelectedGreatPlace(null);setSelectedContinent(null);}}/>}
+
 
               {/* Layer Toggles (Top Left) */}
               <div className="absolute top-2.5 left-2.5 flex flex-wrap items-center gap-1.5 z-20 max-w-[calc(100%-5rem)]">
@@ -864,7 +782,7 @@ export const WorldMapView: React.FC<WorldMapViewProps> = ({
               </div>
 
               {/* Zoom Controls (Bottom Right, >=40px touch buttons) */}
-              <div className="absolute bottom-2.5 right-2.5 flex items-center gap-1 p-1 bg-[#FAF6EC]/95 border border-[#CBB68B] rounded-lg shadow-sm z-20">
+              <div style={{display:globe?'none':undefined}} className="absolute bottom-2.5 right-2.5 flex items-center gap-1 p-1 bg-[#FAF6EC]/95 border border-[#CBB68B] rounded-lg shadow-sm z-20">
                 <button
                   type="button"
                   onClick={() => setZoom((z) => Math.max(0.85, Number((z - 0.3).toFixed(2))))}

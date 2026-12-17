@@ -46,6 +46,7 @@ import {
 } from 'lucide-react';
 
 interface ControlDeckProps {
+  editable: boolean;
   config: CityConfig;
   city: GeneratedCity;
   onChange: (next: CityConfig) => void;
@@ -55,6 +56,7 @@ interface ControlDeckProps {
 }
 
 export const ControlDeck: React.FC<ControlDeckProps> = ({
+  editable,
   config,
   city,
   onChange,
@@ -126,7 +128,7 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({
   });
 
   const updateField = <K extends keyof CityConfig>(key: K, value: CityConfig[K]) => {
-    onChange({ ...config, [key]: value });
+    if(editable)onChange({ ...config, [key]: value });
   };
 
   const toggleTradition = (id: TraditionId) => {
@@ -143,6 +145,7 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({
   };
 
   const rerollSeed = () => {
+    if(!editable)return;
     const nextSeed = Math.floor(1000 + Math.random() * 8999);
     const nextName = generateCityName(
       nextSeed,
@@ -170,7 +173,7 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({
   };
 
   return (
-    <aside className="flex flex-col h-full bg-[#FAF6EC] border border-[#D4C39C] rounded-xl overflow-hidden">
+    <aside className="flex flex-col h-full [&_button:disabled]:opacity-55 [&_button:disabled]:cursor-default bg-[#FAF6EC] border border-[#D4C39C] rounded-xl overflow-hidden">
       {/* City Header + Quick Actions */}
       <div className="p-3.5 sm:p-4 border-b border-[#E4D5B7] bg-[#F5ECD7]">
         <div className="flex items-center justify-between gap-2 mb-2.5">
@@ -212,14 +215,17 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({
         {/* Name & Seed Row */}
         <div className="flex items-center gap-1.5 sm:gap-2">
           <input
+            readOnly={!editable}
             type="text"
             value={config.name}
+            disabled={!editable}
             onChange={(e) => updateField('name', e.target.value)}
             aria-label="Название поселения"
             className="flex-1 min-w-0 min-h-[42px] sm:min-h-[36px] px-3 py-1.5 text-sm font-semibold text-[#1B1610] bg-[#FAF6EC] border border-[#CBB68B] rounded-lg focus:outline-none focus:border-[#854D0E]"
           />
           <button
             type="button"
+            disabled={!editable}
             onClick={regenerateName}
             title="Подобрать другое название по культуре"
             aria-label="Новое название"
@@ -229,6 +235,7 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({
           </button>
           <button
             type="button"
+            disabled={!editable}
             onClick={rerollSeed}
             title="Новый seed ландшафта"
             className="inline-flex items-center gap-1 min-h-[42px] sm:min-h-[36px] px-2.5 py-1.5 text-xs font-mono-tabular font-medium text-[#1B1610] bg-[#FAF6EC] border border-[#CBB68B] rounded-lg hover:bg-[#EFE4CB] transition-colors whitespace-nowrap shrink-0"
@@ -261,6 +268,7 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({
         </div>
       </div>
 
+      {!editable&&<p className="mx-4 mt-2 text-xs text-[#6B5A42]">Режим чтения: параметры поселения зафиксированы.</p>}
       {/* Section Tabs */}
       <div className="grid grid-cols-5 gap-1 p-1 mx-3 mt-3 bg-[#EDE2C9] rounded-lg border border-[#D9C79E]">
         {(
@@ -304,6 +312,7 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({
                     <button
                       key={pt}
                       type="button"
+                      disabled={!editable}
                       onClick={() => updateField('polityType', pt)}
                       className={`min-h-[42px] sm:min-h-[34px] text-left px-2.5 py-1.5 rounded-lg border text-xs transition-colors ${
                         active
@@ -336,6 +345,7 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({
                     <button
                       key={er.id}
                       type="button"
+                      disabled={!editable}
                       onClick={() => updateField('eraId', er.id as EraId)}
                       className={`min-h-[42px] sm:min-h-[34px] text-left px-2.5 py-1.5 rounded-lg border text-xs transition-colors ${
                         active
@@ -371,6 +381,7 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({
                   <select
                     id="race-main"
                     value={config.raceId}
+                    disabled={!editable}
                     onChange={(e) => updateField('raceId', e.target.value)}
                     className="w-full min-h-[42px] sm:min-h-[36px] px-2.5 py-1.5 text-xs font-medium bg-[#F5ECD7] border border-[#CBB68B] rounded-lg text-[#1B1610]"
                   >
@@ -388,6 +399,7 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({
                   <select
                     id="race-sec"
                     value={config.secondaryRaceId || ''}
+                    disabled={!editable}
                     onChange={(e) =>
                       updateField('secondaryRaceId', e.target.value || undefined)
                     }
@@ -449,6 +461,7 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({
                     <button
                       key={item.id}
                       type="button"
+                      disabled={!editable}
                       onClick={() => updateField('ideology', item.id as IdeologyId)}
                       className={`min-h-[40px] sm:min-h-[32px] text-left px-2.5 py-1.5 rounded-lg border text-xs transition-colors ${
                         active
@@ -500,6 +513,7 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({
                     <button
                       key={item.id}
                       type="button"
+                      disabled={!editable}
                       onClick={() => updateField('religion', item.id as ReligionId)}
                       className={`min-h-[40px] sm:min-h-[32px] text-left px-2.5 py-1.5 rounded-lg border text-xs transition-colors ${
                         active
@@ -537,6 +551,7 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({
                     <button
                       key={item.id}
                       type="button"
+                      disabled={!editable}
                       onClick={() => toggleTradition(item.id)}
                       className={`min-h-[40px] sm:min-h-[32px] text-left px-2.5 py-1.5 rounded-lg border text-xs transition-colors ${
                         active
@@ -594,6 +609,7 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({
                     <button
                       key={el.id}
                       type="button"
+                      disabled={!editable}
                       onClick={() => updateField('elementalId', el.id)}
                       className={`min-h-[34px] sm:min-h-[28px] flex items-center gap-1.5 px-2 py-1 rounded-md border text-[11px] transition-colors truncate ${
                         active
@@ -667,6 +683,7 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({
                       <button
                         key={iso}
                         type="button"
+                        disabled={!editable}
                         onClick={() => updateField('isolationLevel', iso)}
                         className={`min-h-[38px] px-2 py-1 text-[11px] font-medium rounded-lg border transition-colors ${
                           active
@@ -696,6 +713,7 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({
                   max={60}
                   step={5}
                   value={config.rebellionBoost || 0}
+                  disabled={!editable}
                   onChange={(e) => updateField('rebellionBoost', Number(e.target.value))}
                   aria-label="Усиление подполья и повстанцев"
                   className="w-full accent-[#9A3412] cursor-pointer"
@@ -873,6 +891,7 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({
                       <button
                         key={st.id}
                         type="button"
+                        disabled={!editable}
                         onClick={() => updateField('anthemStyleOverride', st.id as AnthemStyleId)}
                         className={`min-h-[34px] px-2 py-1 text-left text-[11px] font-medium rounded-md border transition-colors truncate ${
                           active
@@ -992,6 +1011,7 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({
                     <button
                       key={tr.id}
                       type="button"
+                      disabled={!editable}
                       onClick={() => updateField('terrain', tr.id as TerrainId)}
                       className={`w-full min-h-[44px] text-left px-3 py-2 rounded-lg border transition-colors ${
                         active
@@ -1021,6 +1041,7 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({
                     <button
                       key={sc.id}
                       type="button"
+                      disabled={!editable}
                       onClick={() => updateField('scale', sc.id as CityScaleId)}
                       className={`min-h-[44px] text-left px-3 py-2 rounded-lg border transition-colors ${
                         active
@@ -1054,6 +1075,7 @@ export const ControlDeck: React.FC<ControlDeckProps> = ({
                   <button
                     key={pr.label}
                     type="button"
+                    disabled={!editable}
                     onClick={() =>
                       onChange({
                         ...config,
