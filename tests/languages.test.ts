@@ -46,3 +46,21 @@ test('profile inputs are bounded and invalid seeds rejected', () => {
   assert.equal(language.profile.vowels,9);
   assert.equal(language.profile.closedSyllables,.45);
 });
+
+import React from 'react';
+import {renderToStaticMarkup} from 'react-dom/server';
+import {LanguagesView} from '../src/components/LanguagesView';
+
+test('language workshop renders the generated data and both interface languages', () => {
+  const language = generateLanguage(3084);
+  const ru = renderToStaticMarkup(React.createElement(LanguagesView,{worldSeed:3084,uiLanguage:'ru'}));
+  const en = renderToStaticMarkup(React.createElement(LanguagesView,{worldSeed:3084,uiLanguage:'en'}));
+  for (const html of [ru,en]) {
+    assert.ok(html.includes('Seed 3084'));
+    assert.ok(html.includes(romanize(language,language.roots.sun)));
+    assert.ok(html.includes(makeToponym(language,'river','city')));
+    assert.ok(html.includes(language.script.glyphs.find(g=>g.phoneme===language.roots.sun[0][0])!.path));
+  }
+  assert.match(ru,/Языки/);assert.match(ru,/Фонология/);assert.match(ru,/Сохранить язык/);
+  assert.match(en,/Languages/);assert.match(en,/Phonology/);assert.match(en,/Save language/);
+});

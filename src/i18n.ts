@@ -2,6 +2,7 @@ export type Language = "ru" | "en";
 let language: Language = "ru";
 export function setLanguage(value:Language){language=value;}
 const english:Record<string,string> = {
+  "Языки": "Languages",
   "Складское хозяйство": "Storage facilities",
   "Зернохранилища": "Granaries",
   "Зернохранилище": "Granary",

@@ -40,8 +40,9 @@ import { HistoryView } from './components/HistoryView';
 import { ScriptureView } from './components/ScriptureView';
 import { CatalogView } from './components/CatalogView';
 import { ArchiveView } from './components/ArchiveView';
+import { LanguagesView } from './components/LanguagesView';
 import { CrossLink } from './components/CrossLink';
-import { Bookmark, BookOpen, Compass, Globe, Map as MapIcon, ScrollText } from 'lucide-react';
+import { Bookmark, BookOpen, Compass, Globe, Languages, Map as MapIcon, ScrollText } from 'lucide-react';
 
 const STORAGE_KEY = 'atlas_elemental_saved_v2';
 
@@ -367,6 +368,7 @@ export default function App() {
     { key: 'settlements', label: 'Поселения', mobileLabel: 'Города', icon: <MapIcon className="w-4 h-4" /> },
     { key: 'nature', label: 'Природные объекты', mobileLabel: 'Природа', icon: <Compass className="w-4 h-4" /> },
     { key: 'states', label: 'Государства', mobileLabel: 'Страны', icon: <Compass className="w-4 h-4" /> },
+    { key: 'languages', label: 'Языки', mobileLabel: 'Языки', icon: <Languages className="w-4 h-4" /> },
     { key: 'history', label: 'История', mobileLabel: 'История', icon: <ScrollText className="w-4 h-4" /> },
     { key: 'scriptures', label: 'Писания', mobileLabel: 'Писания', icon: <BookOpen className="w-4 h-4" /> },
     { key: 'catalog', label: 'Каталог', mobileLabel: 'Каталог', icon: <Compass className="w-4 h-4" /> },
@@ -522,6 +524,8 @@ export default function App() {
           </div>
         )}
 
+        {activeTab === 'languages' && <LanguagesView key={project.seed} worldSeed={project.seed} uiLanguage={language}/> }
+
         {activeTab === 'history' && (
           <HistoryView
             world={world}
@@ -570,7 +574,7 @@ export default function App() {
       {/* Mobile Fixed Bottom Navigation Bar (< md) */}
       <nav
         aria-label="Мобильная навигация"
-        className="md:hidden shrink-0 h-14 bg-[#FAF4E6]/98 border-t border-[#CBB68B] z-40 grid grid-cols-8"
+        className="md:hidden shrink-0 bg-[#FAF4E6]/98 border-t border-[#CBB68B] z-40 grid grid-cols-5 sm:grid-cols-9"
       >
         {navItems.map((item) => {
           const active = activeTab === item.key || (item.key==='settlements'&&activeTab==='city');
