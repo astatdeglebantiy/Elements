@@ -1,9 +1,10 @@
 import React, {useEffect, useMemo, useState} from 'react';
 import {BookOpen, Download, Plus, Search, Shuffle, Trash2} from 'lucide-react';
-import {CONCEPTS, DEFAULT_PROFILE, derive, generateLanguage, makeToponym, romanize, type Derivation, type GeneratedLanguage, type Profile, type RootId, type Word} from '../engine/languages';
+import {CONCEPTS, NOUNS, VERBS, ADJECTIVES, PRONOUNS, DEFAULT_PROFILE, derive, generateLanguage, makeToponym, romanize, pronounce, partOfSpeech, type PartOfSpeech, type NounId, type PronounId, type VerbId, type AdjectiveId, type Derivation, type GeneratedLanguage, type Profile, type RootId, type Word} from '../engine/languages';
+import {DEFAULT_CLAUSE, formatClause, randomClause, type Clause, type Tense} from '../engine/languages/syntax';
 import type {Language} from '../i18n';
 
-type Section = 'overview' | 'phonology' | 'grammar' | 'dictionary' | 'script';
+type Section = 'overview' | 'phonology' | 'grammar' | 'dictionary' | 'script' | 'sentences';
 type Spec = {seed: number; profile: Profile};
 type Workspace = {draft: Spec; saved: Spec[]};
 type Form = 'root' | Derivation;
@@ -53,6 +54,8 @@ export function LanguagesView({worldSeed,uiLanguage}: {worldSeed:number;uiLangua
   const [workspace,setWorkspace] = useState(()=>readWorkspace(worldSeed));
   const [seedInput,setSeedInput] = useState(String(workspace.draft.seed));
   const [section,setSection] = useState<Section>('overview');
+  const [pos,setPos] = useState<PartOfSpeech|'all'>('all');
+  const [clause,setClause] = useState<Clause>(DEFAULT_CLAUSE);
   const [query,setQuery] = useState('');
   const [form,setForm] = useState<Form>('root');
   const [wordId,setWordId] = useState<RootId>('light');
@@ -72,12 +75,15 @@ export function LanguagesView({worldSeed,uiLanguage}: {worldSeed:number;uiLangua
   const seedValid = seedInput.trim()!=='' && Number.isSafeInteger(Number(seedInput));
   const sections: [Section,string][] = [
     ['overview',t('Обзор','Overview')],['phonology',t('Фонология','Phonology')],
-    ['grammar',t('Грамматика','Grammar')],['dictionary',t('Словарь','Dictionary')],['script',t('Письменность','Writing')],
+    ['grammar',t('Грамматика','Grammar')],['sentences',t('Предложения','Sentences')],['dictionary',t('Словарь','Dictionary')],['script',t('Письменность','Writing')],
   ];
   const formNames: Record<Form,string> = {root:t('Корень','Root'),agent:t('Деятель','Agent'),adjective:t('Признак','Adjective'),place:t('Место','Place'),plural:t('Множ. число','Plural')};
   const labelOf = (id:RootId) => uiLanguage==='en'?id:CONCEPTS.find(c=>c[0]===id)![1];
-  const dictionary = CONCEPTS.map(([id])=>({id,label:labelOf(id),word:wordFor(generated,id,form)}))
-    .filter(row=>[row.label,row.id,romanize(generated,row.word),row.word.flat().join('')].some(v=>v.toLowerCase().includes(query.trim().toLowerCase())));
+  const posNames: Record<PartOfSpeech,string> = {noun:t('Существительное','Noun'),verb:t('Глагол','Verb'),adjective:t('Прилагательное','Adjective'),pronoun:t('Местоимение','Pronoun')};
+  const sentence = formatClause(generated,clause);
+  const options = (entries:ReadonlyArray<readonly [RootId,string]>) => entries.map(([id])=><option key={id} value={id}>{labelOf(id)}</option>);
+  const dictionary = CONCEPTS.filter(([id])=>(pos==='all'||partOfSpeech(id)===pos)&&(form==='root'||partOfSpeech(id)==='noun'||form==='agent'&&partOfSpeech(id)==='verb')).map(([id])=>({id,label:labelOf(id),word:wordFor(generated,id,form)}))
+    .filter(row=>[row.label,row.id,romanize(generated,row.word),row.word.flat().join(''),pronounce(generated,row.word),posNames[partOfSpeech(row.id)]].some(v=>v.toLowerCase().includes(query.trim().toLowerCase())));
   const scriptWord = wordFor(generated,wordId,wordForm);
   const exportLanguage = () => {
     const blob = new Blob([JSON.stringify(generated,null,2)],{type:'application/json'});
@@ -143,7 +149,7 @@ export function LanguagesView({worldSeed,uiLanguage}: {worldSeed:number;uiLangua
         </section>
         {section==='overview'&&<>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-            {[[generated.inventory.length,t('Фонем','Phonemes')],[CONCEPTS.length,t('Корней','Roots')],[CONCEPTS.length*5,t('Словарных форм','Lexical forms')],[generated.script.glyphs.length,t('Графем','Graphemes')]].map(([value,label])=><div key={label} className={panel+' !p-3'}><div className="font-display text-3xl font-bold">{value}</div><div className={'text-xs '+muted}>{label}</div></div>)}
+            {[[generated.inventory.length,t('Фонем','Phonemes')],[CONCEPTS.length,t('Корней','Roots')],[4,t('Части речи','Parts of speech')],[generated.script.glyphs.length,t('Графем','Graphemes')]].map(([value,label])=><div key={label} className={panel+' !p-3'}><div className="font-display text-3xl font-bold">{value}</div><div className={'text-xs '+muted}>{label}</div></div>)}
           </div>
           <section className={panel+' space-y-3'}>
             <h3 className={title}>{t('Образцы лексики','Lexical samples')}</h3>
@@ -152,7 +158,7 @@ export function LanguagesView({worldSeed,uiLanguage}: {worldSeed:number;uiLangua
           </section>
           <section className={panel+' space-y-3'}>
             <h3 className={title}>{t('Составление топонимов','Place-name composer')}</h3>
-            <div className="grid sm:grid-cols-2 gap-3"><label className="text-sm">{t('Признак','Feature')}<select className={field+' mt-1'} value={feature} onChange={e=>setFeature(e.target.value as RootId)}>{renderConceptOptions()}</select></label><label className="text-sm">{t('Тип места','Place type')}<select className={field+' mt-1'} value={place} onChange={e=>setPlace(e.target.value as RootId)}>{renderConceptOptions()}</select></label></div>
+            <div className="grid sm:grid-cols-2 gap-3"><label className="text-sm">{t('Признак','Feature')}<select className={field+' mt-1'} value={feature} onChange={e=>setFeature(e.target.value as RootId)}>{options(NOUNS)}</select></label><label className="text-sm">{t('Тип места','Place type')}<select className={field+' mt-1'} value={place} onChange={e=>setPlace(e.target.value as RootId)}>{options(NOUNS)}</select></label></div>
             <div className="rounded-lg bg-[#EDE2C9]/70 p-3 flex flex-wrap items-center gap-3 justify-between"><div><div className="font-display text-3xl font-bold break-all">{makeToponym(generated,feature,place)}</div><div className={'text-xs '+muted}>{romanize(generated,generated.roots[feature])} + {romanize(generated,generated.roots[place])}</div></div><WordScript language={generated} word={[...generated.roots[feature],...generated.roots[place]]}/></div>
           </section>
         </>}
@@ -165,15 +171,54 @@ export function LanguagesView({worldSeed,uiLanguage}: {worldSeed:number;uiLangua
           </section>
         </>}
         {section==='grammar'&&<>
-          <section className={panel+' space-y-3'}><h3 className={title}>{t('Порядок слов','Word order')}</h3><div className="flex flex-wrap gap-2">{[...generated.grammar.order].map(ch=><div key={ch} className="border border-[#D4C39C] rounded-lg p-3 flex-1 text-center"><div className="font-display text-3xl font-bold">{ch}</div><div className={'text-xs '+muted}>{({S:t('Подлежащее','Subject'),V:t('Сказуемое','Verb'),O:t('Дополнение','Object')})[ch]}</div></div>)}</div><p className="text-sm">{t('Прилагательное','Adjective')}: {generated.grammar.adjectivePosition==='before'?t('перед существительным','before noun'):t('после существительного','after noun')}</p><p className={'text-xs '+muted}>{t('Параметры синтаксиса пока описательные; генерация предложений ещё не реализована.','Syntax parameters are descriptive for now; sentence generation is not implemented yet.')}</p></section>
+          <section className={panel+' space-y-3'}><h3 className={title}>{t('Порядок слов','Word order')}</h3><div className="flex flex-wrap gap-2">{[...generated.grammar.order].map(ch=><div key={ch} className="border border-[#D4C39C] rounded-lg p-3 flex-1 text-center"><div className="font-display text-3xl font-bold">{ch}</div><div className={'text-xs '+muted}>{({S:t('Подлежащее','Subject'),V:t('Сказуемое','Verb'),O:t('Дополнение','Object')})[ch]}</div></div>)}</div><p className="text-sm">{t('Прилагательное','Adjective')}: {generated.grammar.adjectivePosition==='before'?t('перед существительным','before noun'):t('после существительного','after noun')}</p><p className={'text-xs '+muted}>{t('Этот порядок применяется в конструкторе предложений.','This order is used by the sentence composer.')}</p></section>
           <section className={panel+' space-y-3'}><h3 className={title}>{t('Словообразование','Word formation')}</h3><p className="text-sm">{generated.grammar.affixPosition==='prefix'?t('Префиксы: аффикс перед корнем.','Prefixes: affix precedes the root.'):t('Суффиксы: аффикс после корня.','Suffixes: affix follows the root.')}</p>
           <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr className={'border-b border-[#D4C39C] '+muted}><th className="py-2">{t('Функция','Function')}</th><th>{t('Аффикс','Affix')}</th><th>{t('Пример: свет','Example: light')}</th></tr></thead><tbody>{FORMS.slice(1).map(f=>{const rule=f as Derivation;const affix=romanize(generated,[generated.affixes[rule]]);return <tr className="border-b border-[#E4D5B7]" key={rule}><td className="py-3">{formNames[rule]}</td><td className="font-mono-tabular">{generated.grammar.affixPosition==='prefix'?affix+'-':'-'+affix}</td><td className="font-semibold">{romanize(generated,derive(generated,'light',rule))}</td></tr>;})}</tbody></table></div></section>
         </>}
+        {section==='grammar'&&<section className={panel+' space-y-3'}><h3 className={title}>{t('Словоизменение','Inflection')}</h3>
+          <p className="text-sm">{t('Падежи','Case marking')}: {generated.morphology.caseMarking?t('именительный и винительный','nominative and accusative'):t('нет показателей','unmarked')} · {t('Согласование глагола','Verb agreement')}: {generated.morphology.verbAgreement?t('по лицу и частично числу','person and partial number'):t('нет','none')}</p>
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">{([
+            ['past',t('Прошедшее','Past')],['future',t('Будущее','Future')],['negative',t('Отрицание','Negation')],
+            ...(generated.morphology.caseMarking?[['subject',t('Именительный','Nominative')],['object',t('Винительный','Accusative')]]:[]),
+            ...(generated.morphology.verbAgreement?[['first',t('1-е лицо','First person')],['second',t('2-е лицо','Second person')],['thirdPlural',t('3-е лицо мн. ч.','Third person plural')]]:[])
+          ] as [keyof GeneratedLanguage['morphology']['markers'],string][]).map(([id,label])=><div key={id} className="rounded-lg border border-[#D4C39C] p-3"><div className="font-semibold">{romanize(generated,[generated.morphology.markers[id]])}</div><div className={'text-xs '+muted}>{label}</div></div>)}</div>
+          <button className={button} onClick={()=>setSection('sentences')}>{t('Применить правила к предложению','Apply rules to a sentence')}</button>
+        </section>}
+        {section==='sentences'&&<section className={panel+' space-y-4'}>
+          <div className="flex flex-wrap items-center justify-between gap-2"><h3 className={title}>{t('Конструктор предложений','Sentence composer')}</h3><button className={button} onClick={()=>setClause(randomClause())}><Shuffle className="w-4 h-4"/>{t('Случайная фраза','Random sentence')}</button></div>
+          <p className={'text-sm '+muted}>{t('Составьте смысл фразы: язык сам расставит слова и добавит грамматические показатели.','Choose the meaning; the language determines word order and grammatical markers.')}</p>
+          <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-3">
+            {(['subject','object'] as const).map(role=><fieldset key={role} className="min-w-0 border border-[#D4C39C] rounded-lg p-3 space-y-2">
+              <legend className="px-1 text-sm font-semibold">{role==='subject'?t('Подлежащее','Subject'):t('Дополнение','Object')}</legend>
+              <select aria-label={role==='subject'?t('Подлежащее','Subject'):t('Дополнение','Object')} className={field} value={clause[role].root} onChange={e=>setClause(c=>({...c,[role]:{root:e.target.value as NounId|PronounId}}))}>{options(NOUNS)}{options(PRONOUNS)}</select>
+              {partOfSpeech(clause[role].root)==='noun'&&<>
+                <select aria-label={t('Прилагательное','Adjective')} className={field} value={clause[role].adjective??''} onChange={e=>setClause(c=>({...c,[role]:{...c[role],adjective:e.target.value as AdjectiveId||undefined}}))}><option value="">{t('Без признака','No adjective')}</option>{options(ADJECTIVES)}</select>
+                <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="accent-[#854D0E]" checked={!!clause[role].plural} onChange={e=>setClause(c=>({...c,[role]:{...c[role],plural:e.target.checked}}))}/>{t('Множественное число','Plural')}</label>
+              </>}
+            </fieldset>)}
+            <fieldset className="min-w-0 border border-[#D4C39C] rounded-lg p-3 space-y-2">
+              <legend className="px-1 text-sm font-semibold">{t('Сказуемое','Verb')}</legend>
+              <select aria-label={t('Глагол','Verb')} className={field} value={clause.verb} onChange={e=>setClause(c=>({...c,verb:e.target.value as VerbId}))}>{options(VERBS)}</select>
+              <select aria-label={t('Время','Tense')} className={field} value={clause.tense} onChange={e=>setClause(c=>({...c,tense:e.target.value as Tense}))}><option value="present">{t('Настоящее','Present')}</option><option value="past">{t('Прошедшее','Past')}</option><option value="future">{t('Будущее','Future')}</option></select>
+              <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="accent-[#854D0E]" checked={clause.negative} onChange={e=>setClause(c=>({...c,negative:e.target.checked}))}/>{t('Отрицание','Negation')}</label>
+            </fieldset>
+          </div>
+          <div className="rounded-lg bg-[#EDE2C9]/70 p-4 space-y-3">
+            <p className="font-display text-3xl font-semibold break-words">{sentence.text}</p>
+            <div className="flex flex-wrap gap-x-3 gap-y-1 items-center" dir={generated.script.direction}>{sentence.words.map((w,i)=><WordScript key={i} language={generated} word={w.word}/>)}</div>
+            <p className={'font-mono-tabular text-sm break-words '+muted}>/{sentence.ipa}/</p>
+          </div>
+          <h4 className="font-semibold">{t('Разбор по морфемам','Morpheme breakdown')}</h4>
+          <div className="flex flex-wrap gap-2">{sentence.words.map((w,i)=><div key={i} className="border border-[#D4C39C] rounded-lg px-3 py-2 min-w-0"><div className="font-semibold break-words">{w.morphemes.map(m=>romanize(generated,m.word)).join('-')}</div><div className={'text-xs break-words '+muted}>{w.gloss}</div><div className="text-xs mt-1">{labelOf(w.root)} · {w.role}</div></div>)}</div>
+          <p className={'text-xs '+muted}>{t('PL — мн. число; NOM / ACC — субъект / объект; PST / FUT — прошедшее / будущее; NEG — отрицание; 1 / 2 / 3PL — лицо субъекта. Настоящее время и третье лицо ед. числа могут не иметь показателя.','PL — plural; NOM / ACC — subject / object; PST / FUT — past / future; NEG — negation; 1 / 2 / 3PL — subject agreement. Present tense and third-person singular may be unmarked.')}</p>
+          <p className="text-sm">{t('Падежные показатели','Case marking')}: {generated.morphology.caseMarking?t('есть','yes'):t('нет','no')} · {t('Глагольное согласование','Verb agreement')}: {generated.morphology.verbAgreement?t('есть','yes'):t('нет','no')}</p>
+        </section>}
         {section==='dictionary'&&<section className={panel+' space-y-3'}>
           <h3 className={title}>{t('Словарь','Dictionary')}</h3>
           <div className="flex flex-wrap gap-2"><label className="flex items-center gap-2 flex-1 min-w-[180px]"><Search className="w-4 h-4 text-[#6B5A42] shrink-0"/><input aria-label={t('Поиск слов','Search words')} placeholder={t('Слово, IPA или значение','Word, IPA or meaning')} className={field} value={query} onChange={e=>setQuery(e.target.value)}/></label><select aria-label={t('Форма слова','Word form')} className={field+' sm:w-auto'} value={form} onChange={e=>setForm(e.target.value as Form)}>{FORMS.map(f=><option key={f} value={f}>{formNames[f]}</option>)}</select></div>
+          <select aria-label={t('Часть речи','Part of speech')} className={field+' sm:w-auto'} value={pos} onChange={e=>setPos(e.target.value as PartOfSpeech|'all')}><option value="all">{t('Все части речи','All parts of speech')}</option>{Object.entries(posNames).map(([id,label])=><option key={id} value={id}>{label}</option>)}</select>
           <p className={'text-xs '+muted}>{dictionary.length} / {CONCEPTS.length} · {t('Производные формы обозначены семантической функцией, не готовым переводом.','Derived forms indicate their semantic function, not a finished translation.')}</p>
-          <div className="overflow-x-auto"><table className="w-full text-sm text-left"><thead><tr className={'border-b border-[#D4C39C] '+muted}><th className="py-2">{t('Слово','Word')}</th><th>{t('Значение','Meaning')}</th><th>IPA</th><th>{t('Письмо','Script')}</th></tr></thead><tbody>{dictionary.map(row=><tr key={row.id} className="border-b border-[#E4D5B7]"><td className="py-3 pr-3 font-display text-xl font-semibold">{romanize(generated,row.word)}</td><td className="pr-3">{row.label}{form!=='root'&&<span className={'block text-xs '+muted}>{formNames[form]}</span>}</td><td className="pr-3 font-mono-tabular text-xs whitespace-nowrap">/{row.word.map(s=>s.join('')).join('.')}/</td><td><button className="cursor-pointer hover:text-[#854D0E]" title={t('Открыть образец','Open sample')} onClick={()=>{setWordId(row.id);setWordForm(form);setSection('script');}}><WordScript language={generated} word={row.word}/></button></td></tr>)}</tbody></table></div>
+          <div className="overflow-x-auto"><table className="w-full text-sm text-left"><thead><tr className={'border-b border-[#D4C39C] '+muted}><th className="py-2">{t('Слово','Word')}</th><th>{t('Значение','Meaning')}</th><th>IPA</th><th>{t('Письмо','Script')}</th></tr></thead><tbody>{dictionary.map(row=><tr key={row.id} className="border-b border-[#E4D5B7]"><td className="py-3 pr-3 font-display text-xl font-semibold">{romanize(generated,row.word)}</td><td className="pr-3">{row.label}<span className={'block text-xs '+muted}>{posNames[partOfSpeech(row.id)]}</span>{form!=='root'&&<span className={'block text-xs '+muted}>{formNames[form]}</span>}</td><td className="pr-3 font-mono-tabular text-xs whitespace-nowrap">/{pronounce(generated,row.word)}/</td><td><button className="cursor-pointer hover:text-[#854D0E]" title={t('Открыть образец','Open sample')} onClick={()=>{setWordId(row.id);setWordForm(form);setSection('script');}}><WordScript language={generated} word={row.word}/></button></td></tr>)}</tbody></table></div>
           {!dictionary.length&&<p className={'p-4 text-center '+muted}>{t('Совпадений нет.','No matches.')}</p>}
         </section>}
         {section==='script'&&<>
